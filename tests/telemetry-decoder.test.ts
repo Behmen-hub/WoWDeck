@@ -1,8 +1,17 @@
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import * as zlib from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { IconResolverAndRenderer } from "../src/icon-renderer.js";
+import {
+	renderStaticActionSvgMarkup,
+	STATIC_ACTIONS,
+} from "../src/static-actions.js";
+import {
+	MacroTelemetryAccumulator,
+	RotationBindingAccumulator,
+} from "../src/telemetry-manager.js";
 import {
 	CANDIDATE_KEY_POOL,
 	decodeCooldownByte,
@@ -10,22 +19,32 @@ import {
 	decodeSlotPixels,
 	decodeStatusBitmask,
 	decodeTelemetryStripAtOffset,
+	detectLegacyV1Header,
 	encodeCooldownByte,
 	encodeFileDataId,
+	encodeMacroTelemetryPackets,
 	encodeSlotPixelB,
 	encodeStatusBitmask,
 	encodeTelemetryRow1Strip,
 	encodeTelemetryStrip,
+	encodeTelemetryStripV2,
 	getCandidateKeyByPoolIndex,
 	getWoWActionSlotForStreamDeckIndex,
+	MACRO_QUESTION_MARK_ICON_ID,
 	MAX_ACTION_SLOTS,
 	MAX_CANDIDATE_POOL_SIZE,
+	MAX_PREFIX_MACROS,
 	scanAndDecodeBgraBuffer,
+	scanBgraBufferWithStatus,
 	STATUS_BITS,
+	SYNC_END_ROW0,
+	SYNC_END_ROW1,
 	SYNC_HEADER_0,
 	SYNC_HEADER_1,
 	SYNC_HEADER_ROW1,
+	TELEMETRY_PROTOCOL_VERSION,
 	TELEMETRY_STRIP_WIDTH,
+	TELEMETRY_STRIP_WIDTH_V2,
 	type DecodedSlotTelemetry,
 	type SlotStatusFlags,
 } from "../src/telemetry-decoder.js";
@@ -91,6 +110,10 @@ function simulateLuaCandidatePoolKey(poolIndex: number): string {
 		"NUMPAD9",
 	];
 
+	const F_KEYS_12 = ["F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12"];
+	const F_KEYS_NO_F10 = ["F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F11", "F12"];
+	const F_KEYS_NO_F4 = ["F1", "F2", "F3", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12"];
+
 	if (poolIndex <= 41) {
 		return `CTRL-SHIFT-${BASE_KEYS_41[poolIndex - 1]}`;
 	}
@@ -103,7 +126,28 @@ function simulateLuaCandidatePoolKey(poolIndex: number): string {
 	if (poolIndex <= 164) {
 		return `ALT-${BASE_KEYS_41[poolIndex - 124]}`;
 	}
-	return `CTRL-${NUMPAD_DIGITS_10[poolIndex - 165]}`;
+	if (poolIndex <= 174) {
+		return `CTRL-${NUMPAD_DIGITS_10[poolIndex - 165]}`;
+	}
+	if (poolIndex <= 186) {
+		return F_KEYS_12[poolIndex - 175];
+	}
+	if (poolIndex <= 197) {
+		return `SHIFT-${F_KEYS_NO_F10[poolIndex - 187]}`;
+	}
+	if (poolIndex <= 208) {
+		return `CTRL-${F_KEYS_NO_F4[poolIndex - 198]}`;
+	}
+	if (poolIndex <= 220) {
+		return `CTRL-SHIFT-${F_KEYS_12[poolIndex - 209]}`;
+	}
+	if (poolIndex <= 232) {
+		return `ALT-SHIFT-${F_KEYS_12[poolIndex - 221]}`;
+	}
+	if (poolIndex <= 244) {
+		return `ALT-CTRL-SHIFT-${F_KEYS_12[poolIndex - 233]}`;
+	}
+	return `ALT-CTRL-SHIFT-${BASE_KEYS_41[poolIndex - 245]}`;
 }
 
 function simulateCSharpResolvePoolIndexBinding(poolIndex: number): {
@@ -121,6 +165,15 @@ function simulateCSharpResolvePoolIndexBinding(poolIndex: number): {
 	const NUMPAD_DIGITS_10_VK = [
 		0x60, 0x61, 0x62, 0x63, 0x64, 0x65, 0x66, 0x67, 0x68, 0x69,
 	];
+	const F_KEYS_12_VK = [
+		0x70, 0x71, 0x72, 0x73, 0x74, 0x75, 0x76, 0x77, 0x78, 0x79, 0x7a, 0x7b,
+	];
+	const F_KEYS_NO_F10_11_VK = [
+		0x70, 0x71, 0x72, 0x73, 0x74, 0x75, 0x76, 0x77, 0x78, 0x7a, 0x7b,
+	];
+	const F_KEYS_NO_F4_11_VK = [
+		0x70, 0x71, 0x72, 0x74, 0x75, 0x76, 0x77, 0x78, 0x79, 0x7a, 0x7b,
+	];
 
 	if (poolIndex <= 41) {
 		return { vk: BASE_KEYS_41_VK[poolIndex - 1], ctrl: true, alt: false, shift: true };
@@ -134,14 +187,35 @@ function simulateCSharpResolvePoolIndexBinding(poolIndex: number): {
 	if (poolIndex <= 164) {
 		return { vk: BASE_KEYS_41_VK[poolIndex - 124], ctrl: false, alt: true, shift: false };
 	}
-	return { vk: NUMPAD_DIGITS_10_VK[poolIndex - 165], ctrl: true, alt: false, shift: false };
+	if (poolIndex <= 174) {
+		return { vk: NUMPAD_DIGITS_10_VK[poolIndex - 165], ctrl: true, alt: false, shift: false };
+	}
+	if (poolIndex <= 186) {
+		return { vk: F_KEYS_12_VK[poolIndex - 175], ctrl: false, alt: false, shift: false };
+	}
+	if (poolIndex <= 197) {
+		return { vk: F_KEYS_NO_F10_11_VK[poolIndex - 187], ctrl: false, alt: false, shift: true };
+	}
+	if (poolIndex <= 208) {
+		return { vk: F_KEYS_NO_F4_11_VK[poolIndex - 198], ctrl: true, alt: false, shift: false };
+	}
+	if (poolIndex <= 220) {
+		return { vk: F_KEYS_12_VK[poolIndex - 209], ctrl: true, alt: false, shift: true };
+	}
+	if (poolIndex <= 232) {
+		return { vk: F_KEYS_12_VK[poolIndex - 221], ctrl: false, alt: true, shift: true };
+	}
+	if (poolIndex <= 244) {
+		return { vk: F_KEYS_12_VK[poolIndex - 233], ctrl: true, alt: true, shift: true };
+	}
+	return { vk: BASE_KEYS_41_VK[poolIndex - 245], ctrl: true, alt: true, shift: true };
 }
 
-describe("WoWDeck 234-Pixel (116 Slots) Telemetry Protocol & 174-Key Zero-Collision Dynamic Pool", () => {
-	it("verifies protocol dimensions (116 slots = 234 pixels, 174 pool keys) and Sync Header constants", () => {
+describe("WoWDeck 234-Pixel (116 Slots) Telemetry Protocol & 255-Key Zero-Collision Dynamic Pool", () => {
+	it("verifies protocol dimensions (116 slots = 234 pixels, 255 pool keys) and Sync Header constants", () => {
 		expect(MAX_ACTION_SLOTS).toBe(116);
-		expect(MAX_CANDIDATE_POOL_SIZE).toBe(174);
-		expect(CANDIDATE_KEY_POOL).toHaveLength(174);
+		expect(MAX_CANDIDATE_POOL_SIZE).toBe(255);
+		expect(CANDIDATE_KEY_POOL).toHaveLength(255);
 		expect(TELEMETRY_STRIP_WIDTH).toBe(234);
 		expect(SYNC_HEADER_0).toEqual({ r: 18, g: 52, b: 86 });
 		expect(SYNC_HEADER_1).toEqual({ r: 120, g: 154, b: 188 });
@@ -380,7 +454,7 @@ describe("WoWDeck 234-Pixel (116 Slots) Telemetry Protocol & 174-Key Zero-Collis
 			bgra[offset + 3] = 255;
 		}
 
-		const scanResult = scanAndDecodeBgraBuffer(bgra, width, height);
+		const scanResult = scanAndDecodeBgraBuffer(bgra, width, height, 4, { allowLegacyV1: true });
 		expect(scanResult).not.toBeNull();
 		expect(scanResult!.syncX).toBe(targetX);
 		expect(scanResult!.syncY).toBe(targetY);
@@ -395,10 +469,22 @@ describe("WoWDeck 234-Pixel (116 Slots) Telemetry Protocol & 174-Key Zero-Collis
 		expect(scanResult!.slots[115].keyPoolIndex).toBe(174);
 	});
 
-	it("guarantees all 174 CANDIDATE_KEY_POOL entries are 100% identical across Lua, TypeScript, and C# and free of forbidden keys", () => {
+	it("guarantees all 255 CANDIDATE_KEY_POOL entries are 100% identical across Lua, TypeScript, and C#, exclude Windows system shortcuts & F13..F24, and remain AltGr-free", () => {
 		const seenComboStrings = new Set<string>();
 		const seenVkTuples = new Set<string>();
-		const fKeyRegex = /\bF\d+\b/;
+		const f13ToF24Regex = /\bF(1[3-9]|2[0-4])\b/;
+		const forbiddenSystemCombos = new Set([
+			"ALT-F4",
+			"CTRL-F4",
+			"SHIFT-F10",
+			"ALT-TAB",
+			"CTRL-ALT-DEL",
+			"ALT-CTRL-DEL",
+			"CTRL-ALT-DELETE",
+			"ALT-CTRL-DELETE",
+			"CTRL-SHIFT-ESC",
+			"ALT-ESC",
+		]);
 		const forbiddenKeyNames = new Set([
 			"0",
 			"NUMPADADD",
@@ -425,14 +511,14 @@ describe("WoWDeck 234-Pixel (116 Slots) Telemetry Protocol & 174-Key Zero-Collis
 		);
 		const luaSource = fs.readFileSync(luaPath, "utf-8");
 		expect(luaSource).toContain("local MAX_SLOTS = 116");
-		expect(luaSource).toContain("local TOTAL_PIXELS = 234");
+		expect(luaSource).toContain("local TOTAL_PIXELS = 242");
 		expect(luaSource).toContain("ClearOverrideBindings(bindingOwner)");
 		expect(luaSource).toContain("GetBindingAction(wowKey, false)");
 		expect(luaSource).toContain(
 			'SetOverrideBindingClick(bindingOwner, false, candidateKey, btnName, "LeftButton")',
 		);
 
-		for (let poolIdx = 1; poolIdx <= 174; poolIdx++) {
+		for (let poolIdx = 1; poolIdx <= 255; poolIdx++) {
 			const tsEntry = getCandidateKeyByPoolIndex(poolIdx);
 			const luaCombo = simulateLuaCandidatePoolKey(poolIdx);
 			const csEntry = simulateCSharpResolvePoolIndexBinding(poolIdx);
@@ -452,15 +538,17 @@ describe("WoWDeck 234-Pixel (116 Slots) Telemetry Protocol & 174-Key Zero-Collis
 			expect(tsEntry.wowComboString).not.toContain("PAUSE");
 			expect(tsEntry.wowComboString).not.toContain("SCROLLLOCK");
 
-			// 3. Zero F-Keys (F1..F24)
-			expect(fKeyRegex.test(tsEntry.wowComboString)).toBe(false);
-			expect(tsEntry.vkCode >= 0x70 && tsEntry.vkCode <= 0x87).toBe(false);
+			// 3. No hard Windows system shortcuts
+			expect(forbiddenSystemCombos.has(tsEntry.wowComboString)).toBe(false);
 
-			// 4. Zero CTRL+ALT combinations (100% AltGr-free)
-			expect(tsEntry.ctrl && tsEntry.alt).toBe(false);
-			expect(tsEntry.wowComboString).not.toContain("CTRL-ALT");
+			// 4. Zero F13..F24 (ignored by WoW Forever), only safe F1..F12 allowed
+			expect(f13ToF24Regex.test(tsEntry.wowComboString)).toBe(false);
+			expect(tsEntry.vkCode >= 0x7c && tsEntry.vkCode <= 0x87).toBe(false);
 
-			// 5. Unique across all 174 entries
+			// 5. Zero pure CTRL+ALT combinations without SHIFT (100% AltGr-free)
+			expect(tsEntry.ctrl && tsEntry.alt && !tsEntry.shift).toBe(false);
+
+			// 6. Unique across all 255 entries
 			expect(seenComboStrings.has(tsEntry.wowComboString)).toBe(false);
 			seenComboStrings.add(tsEntry.wowComboString);
 
@@ -469,8 +557,8 @@ describe("WoWDeck 234-Pixel (116 Slots) Telemetry Protocol & 174-Key Zero-Collis
 			seenVkTuples.add(vkTuple);
 		}
 
-		expect(seenComboStrings.size).toBe(174);
-		expect(seenVkTuples.size).toBe(174);
+		expect(seenComboStrings.size).toBe(255);
+		expect(seenVkTuples.size).toBe(255);
 	});
 
 	it("renders 144x144 SVG with radial clockwise cooldown sweep, correct Z-Order, and ZERO <filter> tags", () => {
@@ -893,7 +981,7 @@ describe("WoWDeck 234-Pixel (116 Slots) Telemetry Protocol & 174-Key Zero-Collis
 			bgra[off1 + 3] = 255;
 		}
 
-		const decoded = scanAndDecodeBgraBuffer(bgra, TELEMETRY_STRIP_WIDTH, 2);
+		const decoded = scanAndDecodeBgraBuffer(bgra, TELEMETRY_STRIP_WIDTH, 2, 4, { allowLegacyV1: true });
 		expect(decoded).not.toBeNull();
 		const slots = decoded!.slots;
 
@@ -922,7 +1010,7 @@ describe("WoWDeck 234-Pixel (116 Slots) Telemetry Protocol & 174-Key Zero-Collis
 		const luaRetail = fs.readFileSync(resolveLuaPath("WoWDeckBridgeRetail"), "utf8");
 		for (const luaSource of [luaForever, luaRetail]) {
 			expect(luaSource).toContain("local fullStacksByte = ClampByte(floor(stacks))");
-			expect(luaSource).toContain("progTexB:SetColorTexture(cdProgress, fullStacksByte / 255, 0, 1)");
+			expect(luaSource).toContain("progTexB:SetColorTexture(prog8Byte / 255, fullStacksByte / 255, 0, 1)");
 			expect(luaSource).toContain("progTexB:SetColorTexture(0, fullStacksByte / 255, 0, 1)");
 		}
 	});
@@ -1138,5 +1226,750 @@ describe("WoWDeck 234-Pixel (116 Slots) Telemetry Protocol & 174-Key Zero-Collis
 		expect(parsed["132796"]).toBe("inv_drink_09");
 		expect(parsed["136048"]).toBe("spell_nature_lightning");
 		expect(entries.every(([, val]) => val === val.toLowerCase() && !val.endsWith(".blp"))).toBe(true);
+	});
+
+	it("encodes and decodes full 242x2 Protocol v2 frames (client flag, free keybinds, rotation, hearthstone) and rejects corrupted/shifted frames", () => {
+		const { row0, row1 } = encodeTelemetryStripV2({
+			clientType: "retail",
+			freeKeybinds: 42,
+			rotationTotalCount: 9,
+			rotationFrameIndex: 1,
+			rotationEntries: [
+				{ actionId: 1001, keyPoolIndex: 117 },
+				{ actionId: 2042, keyPoolIndex: 118 },
+			],
+			hearthstone: {
+				hasHearthstone: true,
+				isUsable: true,
+				onCooldown: true,
+				cooldown: 900,
+				cooldownProgress: 0.5,
+				cooldownTotalDuration: 1800,
+			},
+			slots: [
+				{
+					slot: 1,
+					hasAction: true,
+					fileDataId: 136048,
+					isUsable: true,
+					onCooldown: true,
+					cooldown: 1800,
+					cooldownProgress: 0.4,
+					cooldownTotalDuration: 3600,
+					stacks: 150,
+					keyPoolIndex: 1,
+				},
+				{ slot: 2, hasAction: true, fileDataId: 132796, stacks: 67, keyPoolIndex: 2 },
+			],
+		});
+
+		expect(row0).toHaveLength(TELEMETRY_STRIP_WIDTH_V2);
+		expect(row1).toHaveLength(TELEMETRY_STRIP_WIDTH_V2);
+		expect(row0[241]).toEqual(SYNC_END_ROW0);
+		expect(row1[241]).toEqual(SYNC_END_ROW1);
+
+		const width = 360;
+		const height = 10;
+		const bgra = new Uint8Array(width * height * 4);
+		const targetX = 12;
+		const targetY = 3;
+
+		// Plant a false/incomplete Start Sync at (2, 1) to ensure blind First-Match is NOT accepted
+		const decoyOff = (1 * width + 2) * 4;
+		bgra[decoyOff] = SYNC_HEADER_0.b;
+		bgra[decoyOff + 1] = SYNC_HEADER_0.g;
+		bgra[decoyOff + 2] = SYNC_HEADER_0.r;
+		bgra[decoyOff + 3] = 255;
+		bgra[decoyOff + 4] = SYNC_HEADER_1.b;
+		bgra[decoyOff + 5] = SYNC_HEADER_1.g;
+		bgra[decoyOff + 6] = SYNC_HEADER_1.r;
+		bgra[decoyOff + 7] = 255;
+
+		for (let x = 0; x < TELEMETRY_STRIP_WIDTH_V2; x++) {
+			const off0 = (targetY * width + targetX + x) * 4;
+			bgra[off0] = row0[x].b;
+			bgra[off0 + 1] = row0[x].g;
+			bgra[off0 + 2] = row0[x].r;
+			bgra[off0 + 3] = 255;
+
+			const off1 = ((targetY + 1) * width + targetX + x) * 4;
+			bgra[off1] = row1[x].b;
+			bgra[off1 + 1] = row1[x].g;
+			bgra[off1 + 2] = row1[x].r;
+			bgra[off1 + 3] = 255;
+		}
+
+		const decoded = scanAndDecodeBgraBuffer(bgra, width, height);
+		expect(decoded).not.toBeNull();
+		expect(decoded!.syncX).toBe(targetX);
+		expect(decoded!.syncY).toBe(targetY);
+		expect(decoded!.meta).toEqual({
+			protocolVersion: TELEMETRY_PROTOCOL_VERSION,
+			clientType: "retail",
+			freeKeybinds: 42,
+			rotationTotalCount: 9,
+			rotationFrameIndex: 1,
+		});
+		expect(decoded!.rotationEntries).toEqual([
+			{ actionId: 1001, keyPoolIndex: 117 },
+			{ actionId: 2042, keyPoolIndex: 118 },
+		]);
+		expect(decoded!.hearthstone?.hasHearthstone).toBe(true);
+		expect(decoded!.hearthstone?.onCooldown).toBe(true);
+		expect(decoded!.hearthstone?.cooldown).toBe(900);
+		expect(decoded!.hearthstone?.cooldownProgress).toBeCloseTo(0.5, 3);
+		expect(decoded!.hearthstone?.cooldownTotalDuration).toBe(1800);
+		expect(decoded!.slots[0].stacks).toBe(150);
+		expect(decoded!.slots[0].cooldownTotalDuration).toBe(3600);
+		expect(decoded!.slots[1].stacks).toBe(67);
+
+		// Simulate Panorama Forever / contrast shift corruption (G=3 -> G=2 on Slot 2 Pixel B)
+		const corruptSlot2B = (targetY * width + targetX + 5) * 4;
+		const corrupted = new Uint8Array(bgra);
+		corrupted[corruptSlot2B + 1] ^= 1;
+		expect(scanAndDecodeBgraBuffer(corrupted, width, height)).toBeNull();
+
+		// Remove End-Sync marker -> must be rejected cleanly
+		const noEndSync = new Uint8Array(bgra);
+		const endOff = (targetY * width + targetX + 241) * 4;
+		noEndSync[endOff] = 0;
+		noEndSync[endOff + 1] = 0;
+		noEndSync[endOff + 2] = 0;
+		expect(scanAndDecodeBgraBuffer(noEndSync, width, height)).toBeNull();
+	});
+
+	it("verifies Protocol v2 encoding, Read-Only CVar diagnostics, and English free-keybinds PI across both Lua addons and HTML UI", () => {
+		const resolveLuaPath = (addonFolder: string): string => {
+			const directPath = path.resolve(process.cwd(), addonFolder, "WoWDeckBridge.lua");
+			return fs.existsSync(directPath)
+				? directPath
+				: path.resolve(process.cwd(), "..", "wow-addon", addonFolder, "WoWDeckBridge.lua");
+		};
+
+		const foreverLua = fs.readFileSync(resolveLuaPath("WoWDeckBridgeForever"), "utf8");
+		const retailLua = fs.readFileSync(resolveLuaPath("WoWDeckBridgeRetail"), "utf8");
+
+		expect(foreverLua).toContain("local CLIENT_FLAG = 0");
+		expect(retailLua).toContain("local CLIENT_FLAG = 1");
+
+		for (const lua of [foreverLua, retailLua]) {
+			expect(lua).toContain("local PROTOCOL_VERSION = 2");
+			expect(lua).toContain("local TOTAL_PIXELS = 242");
+			expect(lua).toContain("local HEARTHSTONE_ITEM_ID = 6948");
+			expect(lua).toContain("local function CheckGraphicsCVarsOnce()");
+			expect(lua).toContain('GetCVar, "contrast"');
+			expect(lua).toContain('GetCVar, "brightness"');
+			expect(lua).toContain('GetCVar, "gamma"');
+			expect(lua).toContain("/console contrast 50 | /console brightness 50 | /console gamma 1");
+			expect(lua).not.toContain("SetCVar");
+			expect(lua).toContain("freePoolKeyCount = freeCount");
+			expect(lua).toContain("pixels[240]:SetColorTexture(row0XorR / 255");
+			expect(lua).toContain("progressPixels[240]:SetColorTexture(row1XorR / 255");
+		}
+
+		const htmlPath = path.resolve(
+			process.cwd(),
+			"com.behmen.wowdeck.sdPlugin",
+			"ui",
+			"slot-action.html",
+		);
+		const html = fs.readFileSync(htmlPath, "utf8");
+		expect(html).toContain("Free Pool Keybinds:");
+		expect(html).toContain("Waiting for WoW...");
+		expect(html).toContain("Warning: 0 free keybinds remaining in the 255-key pool.");
+	});
+
+	it("detects legacy Protocol v1 addons cleanly without misclassifying contrast-corrupted Protocol v2 frames", () => {
+		const width = 360;
+		const height = 10;
+
+		// 1. Legacy v1.0.3 (234x2 strip, no v2 End-Sync at x=241)
+		const v1Slots = [{ slot: 1, hasAction: true, fileDataId: 136048, stacks: 3, keyPoolIndex: 1 }];
+		const v1Row0 = encodeTelemetryStrip(v1Slots);
+		const v1Row1 = encodeTelemetryRow1Strip(v1Slots);
+		const bgraV1TwoRow = new Uint8Array(width * height * 4);
+		for (let x = 0; x < v1Row0.length; x++) {
+			const off0 = (2 * width + 5 + x) * 4;
+			bgraV1TwoRow[off0] = v1Row0[x].b;
+			bgraV1TwoRow[off0 + 1] = v1Row0[x].g;
+			bgraV1TwoRow[off0 + 2] = v1Row0[x].r;
+			bgraV1TwoRow[off0 + 3] = 255;
+
+			const off1 = (3 * width + 5 + x) * 4;
+			bgraV1TwoRow[off1] = v1Row1[x].b;
+			bgraV1TwoRow[off1 + 1] = v1Row1[x].g;
+			bgraV1TwoRow[off1 + 2] = v1Row1[x].r;
+			bgraV1TwoRow[off1 + 3] = 255;
+		}
+		const scanV1TwoRow = scanBgraBufferWithStatus(bgraV1TwoRow, width, height);
+		expect(scanV1TwoRow.status).toBe("legacy_v1");
+		expect(scanV1TwoRow.legacyV1Detected).toBe(true);
+		expect(scanV1TwoRow.frame).toBeNull();
+		expect(scanV1TwoRow.legacySyncX).toBe(5);
+		expect(scanV1TwoRow.legacySyncY).toBe(2);
+
+		// 2. Legacy v1.0.0 / v1.0.1 (single-row 234x1 strip)
+		const bgraV1OneRow = new Uint8Array(width * height * 4);
+		for (let x = 0; x < v1Row0.length; x++) {
+			const off0 = (1 * width + x) * 4;
+			bgraV1OneRow[off0] = v1Row0[x].b;
+			bgraV1OneRow[off0 + 1] = v1Row0[x].g;
+			bgraV1OneRow[off0 + 2] = v1Row0[x].r;
+			bgraV1OneRow[off0 + 3] = 255;
+		}
+		const scanV1OneRow = scanBgraBufferWithStatus(bgraV1OneRow, width, height);
+		expect(scanV1OneRow.status).toBe("legacy_v1");
+		expect(scanV1OneRow.legacyV1Detected).toBe(true);
+
+		// 3. Corrupted v2 frame (End-Sync at x=241 present, payload altered) must NOT trigger legacy_v1
+		const { row0, row1 } = encodeTelemetryStripV2({
+			clientType: "forever",
+			freeKeybinds: 18,
+			slots: [{ slot: 1, hasAction: true, fileDataId: 136048, keyPoolIndex: 1 }],
+		});
+		const bgraCorruptV2 = new Uint8Array(width * height * 4);
+		for (let x = 0; x < TELEMETRY_STRIP_WIDTH_V2; x++) {
+			const off0 = x * 4;
+			bgraCorruptV2[off0] = row0[x].b;
+			bgraCorruptV2[off0 + 1] = row0[x].g;
+			bgraCorruptV2[off0 + 2] = row0[x].r;
+			bgraCorruptV2[off0 + 3] = 255;
+			const off1 = (width + x) * 4;
+			bgraCorruptV2[off1] = row1[x].b;
+			bgraCorruptV2[off1 + 1] = row1[x].g;
+			bgraCorruptV2[off1 + 2] = row1[x].r;
+			bgraCorruptV2[off1 + 3] = 255;
+		}
+		bgraCorruptV2[5 * 4 + 1] ^= 0x04;
+		expect(detectLegacyV1Header(bgraCorruptV2, width, height)).toBeNull();
+		const scanCorruptV2 = scanBgraBufferWithStatus(bgraCorruptV2, width, height);
+		expect(scanCorruptV2.status).toBe("none");
+		expect(scanCorruptV2.legacyV1Detected).toBe(false);
+	});
+
+	it("accumulates time-multiplexed static bindings across multi-frame Protocol v2 captures and prunes removed entries", () => {
+		expect(STATIC_ACTIONS).toHaveLength(39);
+		expect(STATIC_ACTIONS.some((a) => a.actionId === 206)).toBe(false);
+		const allPairs = STATIC_ACTIONS.map((a, idx) => ({
+			actionId: a.actionId,
+			keyPoolIndex: 117 + idx,
+		}));
+
+		const acc = new RotationBindingAccumulator();
+		const width = 360;
+		const height = 4;
+
+		const totalPages = Math.ceil(allPairs.length / 4);
+		for (let page = 0; page < totalPages; page++) {
+			const slice = allPairs.slice(page * 4, page * 4 + 4);
+			const { row0, row1 } = encodeTelemetryStripV2({
+				clientType: "forever",
+				freeKeybinds: 100,
+				rotationTotalCount: allPairs.length,
+				rotationFrameIndex: page,
+				rotationEntries: slice,
+				slots: [],
+			});
+			const bgra = new Uint8Array(width * height * 4);
+			for (let x = 0; x < TELEMETRY_STRIP_WIDTH_V2; x++) {
+				const o0 = x * 4;
+				bgra[o0] = row0[x].b;
+				bgra[o0 + 1] = row0[x].g;
+				bgra[o0 + 2] = row0[x].r;
+				bgra[o0 + 3] = 255;
+				const o1 = (width + x) * 4;
+				bgra[o1] = row1[x].b;
+				bgra[o1 + 1] = row1[x].g;
+				bgra[o1 + 2] = row1[x].r;
+				bgra[o1 + 3] = 255;
+			}
+			const scan = scanBgraBufferWithStatus(bgra, width, height);
+			expect(scan.status).toBe("v2");
+			expect(scan.frame!.meta!.freeKeybinds).toBe(100);
+			acc.ingest(scan.frame!.rotationEntries, scan.frame!.meta!.rotationTotalCount);
+		}
+
+		expect(acc.size()).toBe(39);
+		for (const pair of allPairs) {
+			expect(acc.getPoolIndex(pair.actionId)).toBe(pair.keyPoolIndex);
+		}
+
+		// Clearing rotationTotalCount resets accumulator cleanly
+		acc.ingest([], 0);
+		expect(acc.size()).toBe(0);
+	});
+
+	it("renders UPDATE ADDON warning SVG, Hearthstone cooldown SVG, and all 39 static action SVGs without <filter> tags", () => {
+		const renderer = new IconResolverAndRenderer();
+
+		const warnSvg = renderer.renderOutdatedAddonWarningSvgMarkup();
+		expect(warnSvg).toContain("UPDATE");
+		expect(warnSvg).toContain("ADDON");
+		expect(warnSvg).toContain("CurseForge");
+		expect(warnSvg).not.toContain("<filter");
+
+		const hsReadySvg = renderer.renderHearthstoneSvgMarkup(
+			{
+				hasHearthstone: true,
+				isUsable: true,
+				onCooldown: false,
+				cooldown: 0,
+				cooldownProgress: 0,
+				cooldownTotalDuration: 0,
+			},
+			null,
+			true,
+		);
+		expect(hsReadySvg).toContain("HEARTHSTONE");
+		expect(hsReadySvg).not.toContain("<filter");
+
+		const hsCdSvg = renderer.renderHearthstoneSvgMarkup(
+			{
+				hasHearthstone: true,
+				isUsable: true,
+				onCooldown: true,
+				cooldown: 900,
+				cooldownProgress: 0.5,
+				cooldownTotalDuration: 1800,
+			},
+			"data:image/png;base64,AAAA",
+			true,
+		);
+		expect(hsCdSvg).toContain(">15m</text>");
+		expect(hsCdSvg).toContain('<path d="M 72 72 L ');
+		expect(hsCdSvg).not.toContain("<filter");
+
+		for (const def of STATIC_ACTIONS) {
+			const svg = renderStaticActionSvgMarkup(def.actionId, true);
+			expect(svg).toContain('width="144" height="144"');
+			expect(svg).toContain(def.shortLabel);
+			expect(svg).not.toContain("<filter");
+		}
+	});
+
+	it("verifies Etappe 2 localized StaticPopup, Settings UI, ActionButtonUseKeyDown, static actions, white icons, and English PIs", () => {
+		const resolveLuaPath = (addonFolder: string): string => {
+			const directPath = path.resolve(process.cwd(), addonFolder, "WoWDeckBridge.lua");
+			return fs.existsSync(directPath)
+				? directPath
+				: path.resolve(process.cwd(), "..", "wow-addon", addonFolder, "WoWDeckBridge.lua");
+		};
+
+		for (const folder of ["WoWDeckBridgeForever", "WoWDeckBridgeRetail"]) {
+			const lua = fs.readFileSync(resolveLuaPath(folder), "utf8");
+			expect(lua).toContain("GetLocale()");
+			expect(lua).toContain("deDE = {");
+			expect(lua).toContain("frFR = {");
+			expect(lua).toContain('StaticPopupDialogs["WOWDECK_CVAR_WARNING"]');
+			expect(lua).toContain("Stream Deck keys remain blank/empty");
+			expect(lua).toContain("bleiben alle Stream-Deck-Tasten leer");
+			expect(lua).toContain("toutes les touches du Stream Deck restent vides");
+			expect(lua).toContain("Settings.RegisterCanvasLayoutCategory");
+			expect(lua).toContain("ActionButtonUseKeyDown");
+			expect(lua).toContain("CVAR_UPDATE");
+			expect(lua).toContain("Used: %d / 255");
+			expect(lua).toContain("RAIDTARGET1");
+			expect(lua).toContain("RAIDTARGETNONE");
+			expect(lua).toContain("/wm [@cursor] 1");
+			expect(lua).toContain("/cwm all");
+			expect(lua).not.toContain("TOGGLEPINGLISTENER");
+			expect(lua).toContain("DoReadyCheck()");
+			expect(lua).toContain("C_PartyInfo.DoCountdown(10)");
+			expect(lua).toContain("INTERACTTARGET");
+			expect(lua).toContain('DoEmote("WAVE")');
+			expect(lua).toContain('"item:" .. HEARTHSTONE_ITEM_ID');
+			expect(lua).not.toContain("SetCVar");
+		}
+
+		const uiFiles = [
+			"slot-action.html",
+			"group-tools-action.html",
+			"interaction-action.html",
+			"hearthstone-action.html",
+		];
+		for (const uiFile of uiFiles) {
+			const uiPath = path.resolve(process.cwd(), "com.behmen.wowdeck.sdPlugin", "ui", uiFile);
+			const html = fs.readFileSync(uiPath, "utf8");
+			expect(html).toContain('<html lang="en">');
+			expect(html).toContain("Free Pool Keybinds:");
+			expect(html).toContain("/ 255 free");
+			expect(html).toContain("Warning: 0 free keybinds remaining in the 255-key pool.");
+			expect(html).toContain("Outdated WoWDeckBridge addon detected (v1) – please update via CurseForge.");
+			if (uiFile === "group-tools-action.html") {
+				expect(html).toContain("World Ping System (5 Commands)");
+				expect(html).not.toContain("TOGGLEPINGLISTENER");
+			}
+		}
+
+		const manifestPath = path.resolve(process.cwd(), "com.behmen.wowdeck.sdPlugin", "manifest.json");
+		const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8")) as {
+			Version: string;
+			SDKVersion: number;
+			Software: { MinimumVersion: string };
+			Nodejs: { Version: string };
+			Actions: Array<{ UUID: string }>;
+		};
+		expect(manifest.Version).toBe("2.0.0.0");
+		expect(manifest.SDKVersion).toBe(3);
+		expect(manifest.Software.MinimumVersion).toBe("7.1");
+		expect(manifest.Nodejs.Version).toBe("24");
+		expect(manifest.Actions.map((a) => a.UUID)).toEqual([
+			"com.behmen.wowdeck.slot",
+			"com.behmen.wowdeck.group-tools",
+			"com.behmen.wowdeck.interaction",
+			"com.behmen.wowdeck.hearthstone",
+			"com.behmen.wowdeck.macro",
+		]);
+	});
+});
+
+function readPngRgbaPixels(pngPath: string): {
+	width: number;
+	height: number;
+	whitePixels: number;
+	nonWhitePixels: number;
+} {
+	const buf = fs.readFileSync(pngPath);
+	expect(buf.subarray(0, 8)).toEqual(
+		Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+	);
+
+	let offset = 8;
+	let width = 0;
+	let height = 0;
+	let bitDepth = 0;
+	let colorType = 0;
+	const idatChunks: Buffer[] = [];
+
+	while (offset < buf.length) {
+		const length = buf.readUInt32BE(offset);
+		const type = buf.subarray(offset + 4, offset + 8).toString("ascii");
+		const data = buf.subarray(offset + 8, offset + 8 + length);
+		offset += 12 + length;
+
+		if (type === "IHDR") {
+			width = data.readUInt32BE(0);
+			height = data.readUInt32BE(4);
+			bitDepth = data.readUInt8(8);
+			colorType = data.readUInt8(9);
+		} else if (type === "IDAT") {
+			idatChunks.push(data);
+		} else if (type === "IEND") {
+			break;
+		}
+	}
+
+	expect(bitDepth).toBe(8);
+	expect(colorType).toBe(6); // 32-bit RGBA
+
+	const raw = zlib.inflateSync(Buffer.concat(idatChunks));
+	const bpp = 4;
+	const stride = width * bpp;
+	const recon = Buffer.alloc(height * stride);
+
+	const paeth = (a: number, b: number, c: number): number => {
+		const p = a + b - c;
+		const pa = Math.abs(p - a);
+		const pb = Math.abs(p - b);
+		const pc = Math.abs(p - c);
+		if (pa <= pb && pa <= pc) return a;
+		if (pb <= pc) return b;
+		return c;
+	};
+
+	for (let y = 0; y < height; y++) {
+		const filter = raw[y * (stride + 1)];
+		const rowInOffset = y * (stride + 1) + 1;
+		const rowOutOffset = y * stride;
+
+		for (let i = 0; i < stride; i++) {
+			const xByte = raw[rowInOffset + i];
+			const left = i >= bpp ? recon[rowOutOffset + i - bpp] : 0;
+			const up = y > 0 ? recon[rowOutOffset - stride + i] : 0;
+			const upLeft =
+				y > 0 && i >= bpp ? recon[rowOutOffset - stride + i - bpp] : 0;
+
+			let val = xByte;
+			if (filter === 1) val = (xByte + left) & 0xff;
+			else if (filter === 2) val = (xByte + up) & 0xff;
+			else if (filter === 3) val = (xByte + ((left + up) >> 1)) & 0xff;
+			else if (filter === 4) val = (xByte + paeth(left, up, upLeft)) & 0xff;
+			recon[rowOutOffset + i] = val;
+		}
+	}
+
+	let whitePixels = 0;
+	let nonWhitePixels = 0;
+	for (let i = 0; i < recon.length; i += 4) {
+		const r = recon[i];
+		const g = recon[i + 1];
+		const b = recon[i + 2];
+		const a = recon[i + 3];
+		if (a > 0) {
+			if (r === 255 && g === 255 && b === 255) {
+				whitePixels++;
+			} else {
+				nonWhitePixels++;
+			}
+		}
+	}
+
+	return { width, height, whitePixels, nonWhitePixels };
+}
+
+function v2RowsToBgra(strip: {
+	row0: Array<{ r: number; g: number; b: number }>;
+	row1: Array<{ r: number; g: number; b: number }>;
+}): Uint8Array {
+	const bgra = new Uint8Array(TELEMETRY_STRIP_WIDTH_V2 * 2 * 4);
+	for (let x = 0; x < TELEMETRY_STRIP_WIDTH_V2; x++) {
+		const o0 = x * 4;
+		bgra[o0] = strip.row0[x].b;
+		bgra[o0 + 1] = strip.row0[x].g;
+		bgra[o0 + 2] = strip.row0[x].r;
+		bgra[o0 + 3] = 255;
+
+		const o1 = (TELEMETRY_STRIP_WIDTH_V2 + x) * 4;
+		bgra[o1] = strip.row1[x].b;
+		bgra[o1 + 1] = strip.row1[x].g;
+		bgra[o1 + 2] = strip.row1[x].r;
+		bgra[o1 + 3] = 255;
+	}
+	return bgra;
+}
+
+describe("Etappe 3: Prefix Macros (WDA_ / WDC_), pure SVG, pure white icons, and English UI", () => {
+	it("encodes and decodes 2-part macro packets including 16-byte UTF-8 truncation", () => {
+		const accMacro = {
+			macroSlot: 1,
+			scope: "account" as const,
+			name: "WDA_InterruptFocusFastTarget",
+			iconFileDataId: 132357,
+			keyPoolIndex: 185,
+		};
+		const charMacro = {
+			macroSlot: 2,
+			scope: "character" as const,
+			name: "WDC_ÄÖÜTrinket",
+			iconFileDataId: MACRO_QUESTION_MARK_ICON_ID,
+			keyPoolIndex: 186,
+		};
+
+		const directPackets = encodeMacroTelemetryPackets(accMacro, 1);
+		expect(directPackets.part0).toHaveLength(4);
+		expect(directPackets.part1).toHaveLength(4);
+
+		const strip0 = v2RowsToBgra(
+			encodeTelemetryStripV2({
+				clientType: "forever",
+				slots: [],
+				macroTotalCount: 2,
+				macroPacket: { macro: accMacro, part: 0, generationParity: 1 },
+			}),
+		);
+		const strip1 = v2RowsToBgra(
+			encodeTelemetryStripV2({
+				clientType: "forever",
+				slots: [],
+				macroTotalCount: 2,
+				macroPacket: { macro: accMacro, part: 1, generationParity: 1 },
+			}),
+		);
+
+		const decoded0 = scanAndDecodeBgraBuffer(strip0, TELEMETRY_STRIP_WIDTH_V2, 2);
+		const decoded1 = scanAndDecodeBgraBuffer(strip1, TELEMETRY_STRIP_WIDTH_V2, 2);
+		expect(decoded0?.macroTotalCount).toBe(2);
+		expect(decoded0?.macroPacket?.part).toBe(0);
+		expect(decoded1?.macroPacket?.part).toBe(1);
+
+		const stripChar0 = v2RowsToBgra(
+			encodeTelemetryStripV2({
+				clientType: "retail",
+				slots: [],
+				macroTotalCount: 2,
+				macroPacket: { macro: charMacro, part: 0, generationParity: 0 },
+			}),
+		);
+		const stripChar1 = v2RowsToBgra(
+			encodeTelemetryStripV2({
+				clientType: "retail",
+				slots: [],
+				macroTotalCount: 2,
+				macroPacket: { macro: charMacro, part: 1, generationParity: 0 },
+			}),
+		);
+
+		const acc = new MacroTelemetryAccumulator();
+		acc.ingest(decoded0?.macroPacket, decoded0?.macroTotalCount ?? 0);
+		expect(acc.getAllMacros()).toHaveLength(0);
+		acc.ingest(decoded1?.macroPacket, decoded1?.macroTotalCount ?? 0);
+		expect(acc.getAllMacros()).toEqual([
+			{
+				macroSlot: 1,
+				scope: "account",
+				name: "WDA_InterruptFocusFa",
+				iconFileDataId: 132357,
+				keyPoolIndex: 185,
+			},
+		]);
+
+		const decC0 = scanAndDecodeBgraBuffer(stripChar0, TELEMETRY_STRIP_WIDTH_V2, 2);
+		const decC1 = scanAndDecodeBgraBuffer(stripChar1, TELEMETRY_STRIP_WIDTH_V2, 2);
+		expect(decC0).not.toBeNull();
+		expect(decC1).not.toBeNull();
+		acc.ingest(decC0?.macroPacket, decC0?.macroTotalCount ?? 0);
+		acc.ingest(decC1?.macroPacket, decC1?.macroTotalCount ?? 0);
+		const afterChar = acc.getAllMacros();
+		expect(afterChar).toHaveLength(2);
+		expect(afterChar[1]).toEqual({
+			macroSlot: 2,
+			scope: "character",
+			name: "WDC_ÄÖÜTrinket",
+			iconFileDataId: MACRO_QUESTION_MARK_ICON_ID,
+			keyPoolIndex: 186,
+		});
+	});
+
+	it("MacroTelemetryAccumulator rejects mismatched parity and clears when macroTotalCount becomes 0", () => {
+		const acc = new MacroTelemetryAccumulator();
+		const healsMacro = {
+			macroSlot: 1,
+			scope: "account" as const,
+			name: "WDA_Heals",
+			iconFileDataId: 135907,
+			keyPoolIndex: 201,
+		};
+
+		const f0 = scanAndDecodeBgraBuffer(
+			v2RowsToBgra(
+				encodeTelemetryStripV2({
+					clientType: "forever",
+					slots: [],
+					macroTotalCount: 1,
+					macroPacket: { macro: healsMacro, part: 0, generationParity: 0 },
+				}),
+			),
+			TELEMETRY_STRIP_WIDTH_V2,
+			2,
+		)!;
+		const f1Mismatch = scanAndDecodeBgraBuffer(
+			v2RowsToBgra(
+				encodeTelemetryStripV2({
+					clientType: "forever",
+					slots: [],
+					macroTotalCount: 1,
+					macroPacket: { macro: healsMacro, part: 1, generationParity: 1 },
+				}),
+			),
+			TELEMETRY_STRIP_WIDTH_V2,
+			2,
+		)!;
+
+		acc.ingest(f0.macroPacket, f0.macroTotalCount ?? 0);
+		acc.ingest(f1Mismatch.macroPacket, f1Mismatch.macroTotalCount ?? 0);
+		expect(acc.getAllMacros()).toEqual([]);
+
+		const f1Ok = scanAndDecodeBgraBuffer(
+			v2RowsToBgra(
+				encodeTelemetryStripV2({
+					clientType: "forever",
+					slots: [],
+					macroTotalCount: 1,
+					macroPacket: { macro: healsMacro, part: 1, generationParity: 0 },
+				}),
+			),
+			TELEMETRY_STRIP_WIDTH_V2,
+			2,
+		)!;
+		acc.ingest(f1Ok.macroPacket, f1Ok.macroTotalCount ?? 0);
+		expect(acc.getAllMacros()).toHaveLength(1);
+
+		const fCleared = scanAndDecodeBgraBuffer(
+			v2RowsToBgra(
+				encodeTelemetryStripV2({ clientType: "forever", slots: [], macroTotalCount: 0 }),
+			),
+			TELEMETRY_STRIP_WIDTH_V2,
+			2,
+		)!;
+		acc.ingest(fCleared.macroPacket, fCleared.macroTotalCount ?? 0);
+		expect(acc.getAllMacros()).toEqual([]);
+	});
+
+	it("renders pure full-bleed SVG icon for macros with zero text overlay or cooldown sweep", () => {
+		const renderer = new IconResolverAndRenderer(
+			path.join(os.tmpdir(), "wowdeck-macro-svg-test"),
+		);
+		const readySvg = renderer.renderMacroSvgMarkup("data:image/png;base64,AAAA", "ready");
+		expect(readySvg).toContain('<image x="0" y="0" width="144" height="144"');
+		expect(readySvg).not.toContain("<text");
+		expect(readySvg).not.toContain("<filter");
+
+		const offlineSvg = renderer.renderMacroSvgMarkup(null, "offline");
+		expect(offlineSvg).toContain(">OFFLINE</text>");
+		expect(offlineSvg).not.toContain("<filter");
+
+		const notFoundSvg = renderer.renderMacroSvgMarkup(null, "not_found");
+		expect(notFoundSvg).toContain(">NOT FOUND</text>");
+		expect(notFoundSvg).not.toContain("<filter");
+	});
+
+	it("verifies Etappe 3 Lua WDA_/WDC_ macro sync, English UI, and pure #FFFFFF sidebar icons", () => {
+		expect(MAX_PREFIX_MACROS).toBe(20);
+		expect(MACRO_QUESTION_MARK_ICON_ID).toBe(134400);
+
+		const resolveLuaPath = (addonFolder: string): string => {
+			const directPath = path.resolve(process.cwd(), addonFolder, "WoWDeckBridge.lua");
+			return fs.existsSync(directPath)
+				? directPath
+				: path.resolve(process.cwd(), "..", "wow-addon", addonFolder, "WoWDeckBridge.lua");
+		};
+
+		for (const folder of ["WoWDeckBridgeForever", "WoWDeckBridgeRetail"]) {
+			const lua = fs.readFileSync(resolveLuaPath(folder), "utf8");
+			expect(lua).toContain("local MAX_PREFIX_MACROS = 20");
+			expect(lua).toContain("local TOTAL_PIXELS = 242");
+			expect(lua).toContain('"WDA_"');
+			expect(lua).toContain('"WDC_"');
+			expect(lua).toContain("UPDATE_MACROS");
+			expect(lua).toContain("GetMacroInfo");
+			expect(lua).toContain("GetMacroSpell");
+			expect(lua).toContain("GetMacroItem");
+			expect(lua).toContain("134400");
+			expect(lua).toContain("WoWDeckMacroBtn");
+			expect(lua).toContain("+ %d Macros");
+			expect(lua).not.toContain("SetCVar");
+		}
+
+		const macroHtmlPath = path.resolve(
+			process.cwd(),
+			"com.behmen.wowdeck.sdPlugin",
+			"ui",
+			"macro-action.html",
+		);
+		const html = fs.readFileSync(macroHtmlPath, "utf8");
+		expect(html).toContain('<html lang="en">');
+		expect(html).toContain("Account Macros (WDA_)");
+		expect(html).toContain("Character Macros (WDC_)");
+		expect(html).toContain("#showtooltip");
+		expect(html).toContain("[@mouseover,help][harm]");
+		expect(html).toContain("/ 255 free");
+		expect(html).toContain("Warning: 0 free keybinds remaining in the 255-key pool.");
+		expect(html).toContain("Outdated WoWDeckBridge addon detected (v1) – please update via CurseForge.");
+
+		for (const fileName of ["icon.png", "icon@2x.png"]) {
+			const iconPath = path.resolve(
+				process.cwd(),
+				"com.behmen.wowdeck.sdPlugin",
+				"imgs",
+				"actions",
+				"macro",
+				fileName,
+			);
+			const pixels = readPngRgbaPixels(iconPath);
+			expect(pixels.width).toBe(fileName === "icon.png" ? 20 : 40);
+			expect(pixels.height).toBe(fileName === "icon.png" ? 20 : 40);
+			expect(pixels.whitePixels).toBeGreaterThan(0);
+			expect(pixels.nonWhitePixels).toBe(0);
+		}
 	});
 });

@@ -8,16 +8,16 @@ import streamDeck, {
 	type WillAppearEvent,
 	type WillDisappearEvent,
 } from "@elgato/streamdeck";
-import * as path from "node:path";
-import { fileURLToPath } from "node:url";
-import { IconResolverAndRenderer } from "../icon-renderer.js";
 import {
 	getCandidateKeyByPoolIndex,
 	MAX_ACTION_SLOTS,
 	MAX_CANDIDATE_POOL_SIZE,
 	type DecodedSlotTelemetry,
 } from "../telemetry-decoder.js";
-import { Win32TelemetryBridge } from "../win32-bridge.js";
+import type {
+	TelemetrySnapshot,
+	WoWTelemetryManager,
+} from "../telemetry-manager.js";
 
 export type SlotActionSettings = {
 	slot?: number | string;
@@ -32,34 +32,22 @@ export type SlotPiRequestPayload = {
 
 @action({ UUID: "com.behmen.wowdeck.slot" })
 export class WoWSlotAction extends SingletonAction<SlotActionSettings> {
-	private readonly bridge: Win32TelemetryBridge;
-	private readonly renderer: IconResolverAndRenderer;
+	private readonly manager: WoWTelemetryManager;
 	private readonly actionSettings = new Map<string, number>();
-	private readonly slotKeyPoolMap = new Map<number, number>();
 	private readonly lastRenderSignatures = new Map<string, string>();
-	private pollTimer: ReturnType<typeof setInterval> | null = null;
-	private isPollingTick = false;
-	private isTelemetryActive = false;
 	private lastPiSignature = "";
 
-	constructor() {
+	constructor(manager: WoWTelemetryManager) {
 		super();
-		const pluginDir = path.resolve(
-			path.dirname(fileURLToPath(import.meta.url)),
-			"..",
-		);
-		const cacheDir = path.join(pluginDir, "cache", "icons");
-		this.bridge = new Win32TelemetryBridge();
-		this.renderer = new IconResolverAndRenderer({
-			cacheDir,
-			resolveWowInstallInfo: () => this.bridge.getWoWInstallInfo(),
-			logger: streamDeck.logger,
-		});
+		this.manager = manager;
 	}
 
 	private parseSlot(settings: SlotActionSettings | undefined): number {
 		const raw = settings?.slot;
-		const parsed = typeof raw === "number" ? raw : Number.parseInt(String(raw ?? "1"), 10);
+		const parsed =
+			typeof raw === "number"
+				? raw
+				: Number.parseInt(String(raw ?? "1"), 10);
 		if (Number.isNaN(parsed) || parsed < 1) return 1;
 		if (parsed > MAX_ACTION_SLOTS) return MAX_ACTION_SLOTS;
 		return parsed;
@@ -76,8 +64,14 @@ export class WoWSlotAction extends SingletonAction<SlotActionSettings> {
 			await ev.action.setSettings({ slot: 1 });
 		}
 
-		await this.renderStandbyIfNeeded(ev.action.id, slot);
-		this.ensurePollingLoop();
+		this.manager.subscribe("slot-action", (snapshot) =>
+			this.onTelemetrySnapshot(snapshot),
+		);
+		await this.renderStandbyIfNeeded(
+			ev.action.id,
+			slot,
+			this.manager.getSnapshot(),
+		);
 	}
 
 	public override onWillDisappear(
@@ -85,9 +79,8 @@ export class WoWSlotAction extends SingletonAction<SlotActionSettings> {
 	): void {
 		this.actionSettings.delete(ev.action.id);
 		this.lastRenderSignatures.delete(ev.action.id);
-		if (this.actionSettings.size === 0 && this.pollTimer) {
-			clearInterval(this.pollTimer);
-			this.pollTimer = null;
+		if (this.actionSettings.size === 0) {
+			this.manager.unsubscribe("slot-action");
 		}
 	}
 
@@ -97,14 +90,16 @@ export class WoWSlotAction extends SingletonAction<SlotActionSettings> {
 		const slot = this.parseSlot(ev.payload.settings);
 		this.actionSettings.set(ev.action.id, slot);
 		this.lastRenderSignatures.delete(ev.action.id);
-		await this.pollOnce();
+		await this.onTelemetrySnapshot(this.manager.getSnapshot());
 		await this.pushLiveBindingsToPropertyInspector(true, slot);
 	}
 
 	public override async onPropertyInspectorDidAppear(
 		ev: PropertyInspectorDidAppearEvent<SlotActionSettings>,
 	): Promise<void> {
-		this.ensurePollingLoop();
+		this.manager.subscribe("slot-action", (snapshot) =>
+			this.onTelemetrySnapshot(snapshot),
+		);
 		const activeSlot = this.actionSettings.get(ev.action.id) ?? 1;
 		await this.pushLiveBindingsToPropertyInspector(true, activeSlot);
 	}
@@ -124,33 +119,31 @@ export class WoWSlotAction extends SingletonAction<SlotActionSettings> {
 	): Promise<void> {
 		const slot = this.parseSlot(ev.payload.settings);
 		this.actionSettings.set(ev.action.id, slot);
-		const poolIndex = this.slotKeyPoolMap.get(slot) ?? slot;
 		try {
-			await this.bridge.triggerKeyPoolIndex(poolIndex);
+			await this.manager.triggerSlot(slot);
 		} catch (err) {
-			streamDeck.logger.error(
-				`Failed to trigger slot ${slot} (poolIndex ${poolIndex}):`,
-				err,
-			);
+			streamDeck.logger.error(`Failed to trigger slot ${slot}:`, err);
 		}
-	}
-
-	private ensurePollingLoop(): void {
-		if (this.pollTimer) return;
-		this.pollTimer = setInterval(() => {
-			void this.pollOnce();
-		}, 50); // 20 Hz (50ms) matching WoWDeckBridge.lua for smooth sub-second cooldown sweep
 	}
 
 	private async pushLiveBindingsToPropertyInspector(
 		force = false,
 		explicitSlot?: number,
+		snapshotOverride?: TelemetrySnapshot,
 	): Promise<void> {
 		const currentPiAction = streamDeck.ui.action;
+		if (
+			currentPiAction &&
+			this.manifestId &&
+			currentPiAction.manifestId !== this.manifestId
+		) {
+			return;
+		}
 		if (!currentPiAction && !force) {
 			return;
 		}
 
+		const snapshot = snapshotOverride ?? this.manager.getSnapshot();
 		const activeSlot =
 			explicitSlot ??
 			(currentPiAction ? (this.actionSettings.get(currentPiAction.id) ?? 1) : 1);
@@ -160,7 +153,7 @@ export class WoWSlotAction extends SingletonAction<SlotActionSettings> {
 		let mapSig = "";
 
 		for (let s = 1; s <= MAX_ACTION_SLOTS; s++) {
-			const pIdx = this.slotKeyPoolMap.get(s);
+			const pIdx = snapshot.slotKeyPoolMap.get(s);
 			if (pIdx && pIdx >= 1 && pIdx <= MAX_CANDIDATE_POOL_SIZE) {
 				poolBySlot[String(s)] = pIdx;
 				comboBySlot[String(s)] = getCandidateKeyByPoolIndex(pIdx).wowComboString;
@@ -168,12 +161,12 @@ export class WoWSlotAction extends SingletonAction<SlotActionSettings> {
 			}
 		}
 
-		const activePoolIdx = this.slotKeyPoolMap.get(activeSlot) ?? null;
+		const activePoolIdx = snapshot.slotKeyPoolMap.get(activeSlot) ?? null;
 		const activeKeyCombo = activePoolIdx
 			? getCandidateKeyByPoolIndex(activePoolIdx).wowComboString
 			: null;
 
-		const nextPiSig = `${this.isTelemetryActive ? 1 : 0}|${activeSlot}|${activePoolIdx ?? 0}|${mapSig}`;
+		const nextPiSig = `${snapshot.telemetryActive ? 1 : 0}|${snapshot.legacyV1Detected ? 1 : 0}|${snapshot.freeKeybinds ?? -1}|${snapshot.clientType ?? ""}|${snapshot.protocolVersion ?? 0}|${activeSlot}|${activePoolIdx ?? 0}|${mapSig}`;
 		if (!force && nextPiSig === this.lastPiSignature) {
 			return;
 		}
@@ -182,7 +175,11 @@ export class WoWSlotAction extends SingletonAction<SlotActionSettings> {
 		try {
 			await streamDeck.ui.sendToPropertyInspector({
 				event: "activeKeyBinding",
-				telemetryActive: this.isTelemetryActive,
+				telemetryActive: snapshot.telemetryActive,
+				legacyV1Detected: snapshot.legacyV1Detected,
+				protocolVersion: snapshot.protocolVersion,
+				clientType: snapshot.clientType,
+				freeKeybinds: snapshot.freeKeybinds,
 				slot: activeSlot,
 				keyPoolIndex: activePoolIdx,
 				activeKeyCombo,
@@ -194,82 +191,88 @@ export class WoWSlotAction extends SingletonAction<SlotActionSettings> {
 		}
 	}
 
-	private async pollOnce(): Promise<void> {
-		if (this.isPollingTick || this.actionSettings.size === 0) {
+	private async onTelemetrySnapshot(snapshot: TelemetrySnapshot): Promise<void> {
+		if (this.actionSettings.size === 0) {
 			return;
 		}
-		this.isPollingTick = true;
 
-		try {
-			const slots = await this.bridge.captureAndDecodeTelemetry();
+		await this.pushLiveBindingsToPropertyInspector(false, undefined, snapshot);
 
-			if (slots) {
-				this.isTelemetryActive = true;
-				for (const st of slots) {
-					if (
-						st.keyPoolIndex >= 1 &&
-						st.keyPoolIndex <= MAX_CANDIDATE_POOL_SIZE
-					) {
-						this.slotKeyPoolMap.set(st.slot, st.keyPoolIndex);
-					}
+		for (const actionItem of this.actions) {
+			const slotNumber = this.actionSettings.get(actionItem.id) ?? 1;
+
+			if (snapshot.legacyV1Detected) {
+				const warnSig = "legacy-v1-warning";
+				if (this.lastRenderSignatures.get(actionItem.id) !== warnSig) {
+					this.lastRenderSignatures.set(actionItem.id, warnSig);
+					await actionItem.setImage(
+						this.manager.renderer.renderOutdatedAddonWarningSvgDataUri(),
+					);
+					await actionItem.setTitle("");
 				}
-			} else {
-				this.isTelemetryActive = false;
+				continue;
 			}
 
-			await this.pushLiveBindingsToPropertyInspector(false);
-
-			for (const actionItem of this.actions) {
-				const slotNumber = this.actionSettings.get(actionItem.id) ?? 1;
-
-				if (!slots) {
-					await this.renderStandbyIfNeeded(actionItem.id, slotNumber);
-					continue;
-				}
-
-				const slotState: DecodedSlotTelemetry | undefined =
-					slots[slotNumber - 1];
-				if (!slotState) {
-					continue;
-				}
-
-				// Trigger non-blocking background fetch for new FileDataIDs
-				if (
-					slotState.hasAction &&
-					slotState.fileDataId > 0 &&
-					this.renderer.canAttemptResolve(slotState.fileDataId)
-				) {
-					void this.renderer
-						.resolveIconDataUri(slotState.fileDataId)
-						.then((uri) => {
-							if (uri) {
-								// Invalidate signature so next tick draws the newly cached spell icon
-								this.lastRenderSignatures.delete(actionItem.id);
-							}
-						});
-				}
-
-				const sig = this.renderer.computeRenderSignature(slotState);
-				if (this.lastRenderSignatures.get(actionItem.id) === sig) {
-					continue;
-				}
-
-				this.lastRenderSignatures.set(actionItem.id, sig);
-				const dataUri = this.renderer.renderSlotSvgDataUri(slotState);
-				await actionItem.setImage(dataUri);
-				await actionItem.setTitle("");
+			if (!snapshot.slots) {
+				await this.renderStandbyIfNeeded(actionItem.id, slotNumber, snapshot);
+				continue;
 			}
-		} catch (err) {
-			streamDeck.logger.error("Telemetry poll error:", err);
-		} finally {
-			this.isPollingTick = false;
+
+			const slotState: DecodedSlotTelemetry | undefined =
+				snapshot.slots[slotNumber - 1];
+			if (!slotState) {
+				continue;
+			}
+
+			if (
+				slotState.hasAction &&
+				slotState.fileDataId > 0 &&
+				this.manager.renderer.canAttemptResolve(slotState.fileDataId)
+			) {
+				void this.manager.renderer
+					.resolveIconDataUri(slotState.fileDataId)
+					.then((uri) => {
+						if (uri) {
+							this.lastRenderSignatures.delete(actionItem.id);
+						}
+					});
+			}
+
+			const sig = this.manager.renderer.computeRenderSignature(slotState);
+			if (this.lastRenderSignatures.get(actionItem.id) === sig) {
+				continue;
+			}
+
+			this.lastRenderSignatures.set(actionItem.id, sig);
+			const dataUri = this.manager.renderer.renderSlotSvgDataUri(slotState);
+			await actionItem.setImage(dataUri);
+			await actionItem.setTitle("");
 		}
 	}
 
 	private async renderStandbyIfNeeded(
 		actionId: string,
 		slot: number,
+		snapshot: TelemetrySnapshot,
 	): Promise<void> {
+		if (snapshot.legacyV1Detected) {
+			const warnSig = "legacy-v1-warning";
+			if (this.lastRenderSignatures.get(actionId) === warnSig) {
+				return;
+			}
+			for (const actionItem of this.actions) {
+				if (actionItem.id === actionId) {
+					this.lastRenderSignatures.set(actionId, warnSig);
+					await actionItem.setImage(
+						this.manager.renderer.renderOutdatedAddonWarningSvgDataUri(),
+					);
+					await actionItem.setTitle("");
+					break;
+				}
+			}
+			return;
+		}
+
 		const standbySig = `standby:${slot}`;
 		if (this.lastRenderSignatures.get(actionId) === standbySig) {
 			return;
@@ -284,14 +287,17 @@ export class WoWSlotAction extends SingletonAction<SlotActionSettings> {
 					cooldown: 0,
 					stacks: 0,
 					rawMask: 0,
-					keyPoolIndex: this.slotKeyPoolMap.get(slot) ?? slot,
+					keyPoolIndex: snapshot.slotKeyPoolMap.get(slot) ?? slot,
 					hasAction: false,
 					isUsable: false,
 					notEnoughMana: false,
 					outOfRange: false,
 					onCooldown: false,
 				};
-				const svgUri = this.renderer.renderSlotSvgDataUri(emptyState, null);
+				const svgUri = this.manager.renderer.renderSlotSvgDataUri(
+					emptyState,
+					null,
+				);
 				await actionItem.setImage(svgUri);
 				await actionItem.setTitle("");
 				break;

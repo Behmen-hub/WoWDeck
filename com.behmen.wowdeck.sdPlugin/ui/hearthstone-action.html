@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,minimum-scale=1,user-scalable=no,minimal-ui,viewport-fit=cover" />
+	<title>WoWDeck Hearthstone</title>
+	<style>
+		:root {
+			--bg-color: #2d2d2d;
+			--card-bg: #232323;
+			--border-color: #3d3d3d;
+			--text-primary: #d8d8d8;
+			--text-muted: #969696;
+			--accent-gold: #f8b700;
+		}
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			padding: 12px 14px;
+			font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+			font-size: 12px;
+			color: var(--text-primary);
+			background-color: var(--bg-color);
+			user-select: none;
+		}
+		.info-card {
+			background-color: var(--card-bg); border: 1px solid var(--border-color);
+			border-left: 3px solid var(--accent-gold); border-radius: 4px;
+			padding: 10px 12px; line-height: 1.45;
+		}
+		.info-title { font-weight: 600; color: var(--accent-gold); margin-bottom: 4px; }
+		.info-row {
+			display: flex; justify-content: space-between; align-items: center;
+			gap: 8px; color: var(--text-muted); font-size: 11px; margin-top: 3px;
+		}
+		.badge {
+			font-family: Consolas, monospace; color: #e2e8f0; background: #333842;
+			padding: 1px 5px; border-radius: 3px; text-align: right;
+		}
+		.badge.low { color: #fbbf24; background: #423315; }
+		.badge.empty { color: #fca5a5; background: #4a1c1c; }
+		.warning-box {
+			display: none; margin-top: 8px; padding: 7px 9px; border-radius: 4px;
+			background: rgba(185, 28, 28, 0.22); border: 1px solid #ef4444;
+			color: #fecaca; font-size: 11px; line-height: 1.4;
+		}
+		.warning-box.visible { display: block; }
+	</style>
+</head>
+<body>
+	<div class="info-card">
+		<div class="info-title">Hearthstone (Dedicated Button)</div>
+		<div class="info-row">
+			<span>Action / Item:</span>
+			<span class="badge">Hearthstone (item:6948)</span>
+		</div>
+		<div class="info-row">
+			<span>Live Status / Cooldown:</span>
+			<span class="badge" id="hearthstoneStatusPreview">Waiting for WoW...</span>
+		</div>
+		<div class="info-row">
+			<span>Zero-Config Keybinding:</span>
+			<span class="badge" id="bindingPreview">Waiting for WoW telemetry...</span>
+		</div>
+		<div class="info-row">
+			<span>Free Pool Keybinds:</span>
+			<span class="badge" id="freeKeybindsPreview">Waiting for WoW...</span>
+		</div>
+		<div class="warning-box" id="freeKeybindsWarning">
+			Warning: 0 free keybinds remaining in the 255-key pool. Unbind unused keys in WoW to make room for additional dynamic bindings.
+		</div>
+		<div class="warning-box" id="outdatedAddonWarning">
+			Outdated WoWDeckBridge addon detected (v1) – please update via CurseForge.
+		</div>
+		<div style="margin-top: 8px; color: var(--text-muted); font-size: 11px;">
+			Works without occupying an Action Bar slot. Live cooldown sweep and timer are read from the dedicated Hearthstone telemetry slot.
+		</div>
+	</div>
+
+	<script>
+		const hearthstoneStatusPreview = document.getElementById("hearthstoneStatusPreview");
+		const bindingPreview = document.getElementById("bindingPreview");
+		const freeKeybindsPreview = document.getElementById("freeKeybindsPreview");
+		const freeKeybindsWarning = document.getElementById("freeKeybindsWarning");
+		const outdatedAddonWarning = document.getElementById("outdatedAddonWarning");
+
+		let websocket = null;
+		let piUUID = null;
+		let actionUUID = "com.behmen.wowdeck.hearthstone";
+
+		function formatCooldown(sec) {
+			if (!sec || sec <= 0) return "Ready";
+			if (sec >= 120) return Math.ceil(sec / 60) + "m cooldown";
+			return sec + "s cooldown";
+		}
+
+		function updateUI(p) {
+			const v1 = Boolean(p && p.legacyV1Detected);
+			outdatedAddonWarning.className = v1 ? "warning-box visible" : "warning-box";
+
+			if (v1) {
+				hearthstoneStatusPreview.textContent = "Unavailable (Addon v1)";
+				bindingPreview.textContent = "Requires Addon v2+";
+				freeKeybindsPreview.textContent = "Outdated Addon (v1)";
+				freeKeybindsPreview.className = "badge empty";
+				freeKeybindsWarning.className = "warning-box";
+				return;
+			}
+
+			const active = Boolean(p && p.telemetryActive);
+			if (!active) {
+				hearthstoneStatusPreview.textContent = "Waiting for WoW...";
+				bindingPreview.textContent = "Waiting for WoW telemetry...";
+				freeKeybindsPreview.textContent = "Waiting for WoW...";
+				freeKeybindsPreview.className = "badge";
+				freeKeybindsWarning.className = "warning-box";
+				return;
+			}
+
+			const hs = p.hearthstone;
+			if (!hs || !hs.hasHearthstone) {
+				hearthstoneStatusPreview.textContent = "Not found in bags";
+			} else if (hs.onCooldown || hs.cooldown > 0) {
+				hearthstoneStatusPreview.textContent = formatCooldown(hs.cooldown);
+			} else {
+				hearthstoneStatusPreview.textContent = "Ready";
+			}
+
+			const combo = p.staticComboByActionId && p.staticComboByActionId["501"]
+				? p.staticComboByActionId["501"]
+				: p.activeKeyCombo;
+			bindingPreview.textContent = combo
+				? "Dynamic (Zero-Collision, active: " + combo + ")"
+				: "Waiting for WoW telemetry...";
+
+			if (typeof p.freeKeybinds === "number") {
+				const count = Math.max(0, Number(p.freeKeybinds) || 0);
+				freeKeybindsPreview.textContent = `${count} / 255 free`;
+				if (count === 0) {
+					freeKeybindsPreview.className = "badge empty";
+					freeKeybindsWarning.className = "warning-box visible";
+				} else if (count <= 10) {
+					freeKeybindsPreview.className = "badge low";
+					freeKeybindsWarning.className = "warning-box";
+				} else {
+					freeKeybindsPreview.className = "badge";
+					freeKeybindsWarning.className = "warning-box";
+				}
+			}
+		}
+
+		function connectElgatoStreamDeckSocket(inPort, inPropertyInspectorUUID, inRegisterEvent, inInfo, inActionInfo) {
+			piUUID = inPropertyInspectorUUID;
+			try {
+				const parsed = JSON.parse(inActionInfo);
+				if (parsed && parsed.action) actionUUID = parsed.action;
+			} catch {
+				// Ignore
+			}
+
+			websocket = new WebSocket("ws://127.0.0.1:" + inPort);
+			websocket.onopen = function () {
+				websocket.send(JSON.stringify({ event: inRegisterEvent, uuid: inPropertyInspectorUUID }));
+				websocket.send(JSON.stringify({
+					action: actionUUID,
+					event: "sendToPlugin",
+					context: piUUID,
+					payload: { event: "requestStaticActionState", actionId: 501 }
+				}));
+			};
+
+			websocket.onmessage = function (evt) {
+				try {
+					const msg = JSON.parse(evt.data);
+					if (msg.event === "sendToPropertyInspector" && msg.payload) {
+						updateUI(msg.payload);
+					}
+				} catch {
+					// Ignore malformed messages
+				}
+			};
+		}
+	</script>
+</body>
+</html>

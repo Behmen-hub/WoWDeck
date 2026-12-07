@@ -1,9 +1,9 @@
 {
 	"$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
 	"Name": "WoWDeck",
-	"Version": "1.0.5.0",
+	"Version": "2.0.0.0",
 	"Author": "Behmen",
-	"Description": "Bidirectional World of Warcraft Forever integration for Elgato Stream Deck via optical telemetry and zero-collision dynamic bindings for 116 slots (Action Bars 1-8, Stance Bar, Pet Bar).",
+	"Description": "Bidirectional World of Warcraft Forever and Retail integration for Elgato Stream Deck via optical telemetry and zero-collision dynamic bindings.",
 	"Category": "WoWDeck",
 	"CategoryIcon": "imgs/plugin/category-icon",
 	"CodePath": "bin/plugin.js",
@@ -11,7 +11,7 @@
 	"UUID": "com.behmen.wowdeck",
 	"SDKVersion": 3,
 	"Software": {
-		"MinimumVersion": "6.9"
+		"MinimumVersion": "7.1"
 	},
 	"OS": [
 		{
@@ -20,7 +20,7 @@
 		}
 	],
 	"Nodejs": {
-		"Version": "20",
+		"Version": "24",
 		"Debug": "enabled"
 	},
 	"Actions": [
@@ -36,6 +36,70 @@
 			"States": [
 				{
 					"Image": "imgs/actions/slot/key",
+					"TitleAlignment": "middle"
+				}
+			]
+		},
+		{
+			"Name": "Markers & Group Tools",
+			"UUID": "com.behmen.wowdeck.group-tools",
+			"Icon": "imgs/actions/group-tools/icon",
+			"Tooltip": "Raid Target Markers (1-8 & Clear), World Markers (1-8 & Clear All), World Ping System (5 commands), Ready Check, and 10s Pull Countdown without occupying Action Bar slots.",
+			"PropertyInspectorPath": "ui/group-tools-action.html",
+			"Controllers": [
+				"Keypad"
+			],
+			"States": [
+				{
+					"Image": "imgs/actions/group-tools/key",
+					"TitleAlignment": "middle"
+				}
+			]
+		},
+		{
+			"Name": "Interaction & Emotes",
+			"UUID": "com.behmen.wowdeck.interaction",
+			"Icon": "imgs/actions/interaction/icon",
+			"Tooltip": "Native Interact with Target (INTERACTTARGET) and direct Lua DoEmote actions without occupying Action Bar slots.",
+			"PropertyInspectorPath": "ui/interaction-action.html",
+			"Controllers": [
+				"Keypad"
+			],
+			"States": [
+				{
+					"Image": "imgs/actions/interaction/key",
+					"TitleAlignment": "middle"
+				}
+			]
+		},
+		{
+			"Name": "Hearthstone",
+			"UUID": "com.behmen.wowdeck.hearthstone",
+			"Icon": "imgs/actions/hearthstone/icon",
+			"Tooltip": "Dedicated Hearthstone button outside your Action Bars with live cooldown sweep and timer from optical telemetry.",
+			"PropertyInspectorPath": "ui/hearthstone-action.html",
+			"Controllers": [
+				"Keypad"
+			],
+			"States": [
+				{
+					"Image": "imgs/actions/hearthstone/key",
+					"TitleAlignment": "middle"
+				}
+			]
+		},
+		{
+			"Name": "Macro",
+			"UUID": "com.behmen.wowdeck.macro",
+			"Icon": "imgs/actions/macro/icon",
+			"Tooltip": "Trigger Zero-Config WoW macros prefixed with WDA_ (Account) or WDC_ (Character) without SavedVariables.",
+			"PropertyInspectorPath": "ui/macro-action.html",
+			"Controllers": [
+				"Keypad"
+			],
+			"States": [
+				{
+					"Image": "imgs/actions/macro/key",
 					"TitleAlignment": "middle"
 				}
 			]

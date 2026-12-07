@@ -6,7 +6,10 @@ import { fileURLToPath } from "node:url";
 import {
 	getCandidateKeyByPoolIndex,
 	scanAndDecodeBgraBuffer,
+	scanBgraBufferWithStatus,
 	type DecodedSlotTelemetry,
+	type DecodedTelemetryFrame,
+	type TelemetryScanResult,
 } from "./telemetry-decoder.js";
 
 export interface CaptureHelperResponse {
@@ -112,21 +115,41 @@ export class Win32TelemetryBridge {
 	}
 
 	/**
-	 * Captures the top-left screen/window region via BitBlt (360x32) and runs the Sync-Scanner
-	 * to decode all 116 action slots (234 pixels).
+	 * Captures the top-left screen/window region via BitBlt (360x32) and returns
+	 * full Protocol v2 telemetry or explicit legacy v1 addon detection status.
 	 */
-	public async captureAndDecodeTelemetry(): Promise<DecodedSlotTelemetry[] | null> {
+	public async captureAndScanTelemetry(): Promise<TelemetryScanResult> {
 		const res = await this.sendCommand({
 			cmd: "capture",
 			width: 360,
 			height: 32,
 		});
 		if (!res.ok || !res.bgraBase64 || !res.width || !res.height) {
-			return null;
+			return {
+				status: "none",
+				frame: null,
+				legacyV1Detected: false,
+			};
 		}
 		const bgraBuffer = Buffer.from(res.bgraBase64, "base64");
-		const match = scanAndDecodeBgraBuffer(bgraBuffer, res.width, res.height, 4);
-		return match ? match.slots : null;
+		return scanBgraBufferWithStatus(bgraBuffer, res.width, res.height, 4);
+	}
+
+	/**
+	 * Captures the top-left screen/window region via BitBlt (360x32) and decodes
+	 * the hardened Protocol v2 frame (116 slots + metadata + hearthstone + rotation).
+	 */
+	public async captureAndDecodeFrame(): Promise<DecodedTelemetryFrame | null> {
+		const scan = await this.captureAndScanTelemetry();
+		return scan.frame;
+	}
+
+	/**
+	 * Captures and returns only the 116 decoded action slots (or null if sync fails).
+	 */
+	public async captureAndDecodeTelemetry(): Promise<DecodedSlotTelemetry[] | null> {
+		const frame = await this.captureAndDecodeFrame();
+		return frame ? frame.slots : null;
 	}
 
 	/**

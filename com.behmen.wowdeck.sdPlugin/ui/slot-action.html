@@ -89,6 +89,28 @@
 			border-radius: 3px;
 			text-align: right;
 		}
+		.badge.low {
+			color: #fbbf24;
+			background: #423315;
+		}
+		.badge.empty {
+			color: #fca5a5;
+			background: #4a1c1c;
+		}
+		.warning-box {
+			display: none;
+			margin-top: 8px;
+			padding: 7px 9px;
+			border-radius: 4px;
+			background: rgba(185, 28, 28, 0.22);
+			border: 1px solid #ef4444;
+			color: #fecaca;
+			font-size: 11px;
+			line-height: 1.4;
+		}
+		.warning-box.visible {
+			display: block;
+		}
 	</style>
 </head>
 <body>
@@ -120,6 +142,16 @@
 			<div class="info-row">
 				<span>Zero-Config Keybinding:</span>
 				<span class="badge" id="bindingPreview">Dynamic (Zero-Collision, active: CTRL-SHIFT-1)</span>
+			</div>
+			<div class="info-row">
+				<span>Free Pool Keybinds:</span>
+				<span class="badge" id="freeKeybindsPreview">Waiting for WoW...</span>
+			</div>
+			<div class="warning-box" id="freeKeybindsWarning">
+				Warning: 0 free keybinds remaining in the 255-key pool. Unbind unused keys in WoW to make room for additional dynamic bindings.
+			</div>
+			<div class="warning-box" id="outdatedAddonWarning">
+				Outdated WoWDeckBridge addon detected (v1) – please update via CurseForge.
 			</div>
 			<div style="margin-top: 8px; color: var(--text-muted); font-size: 11px;">
 				No manual keybinding required in WoW! The <strong>WoWDeckBridge</strong> addon automatically links the 8 action bars, stance bar &amp; pet bar (116 slots) in the background.
@@ -155,15 +187,27 @@
 			"NUMPAD5", "NUMPAD6", "NUMPAD7", "NUMPAD8", "NUMPAD9"
 		];
 
+		const F_KEYS_12 = [
+			"F1", "F2", "F3", "F4", "F5", "F6",
+			"F7", "F8", "F9", "F10", "F11", "F12"
+		];
+
 		const CANDIDATE_KEY_POOL = [];
 		for (const k of BASE_KEYS_41) CANDIDATE_KEY_POOL.push("CTRL-SHIFT-" + k); // 1..41
 		for (const k of BASE_KEYS_41) CANDIDATE_KEY_POOL.push("ALT-SHIFT-" + k);  // 42..82
 		for (const k of BASE_KEYS_41) CANDIDATE_KEY_POOL.push("CTRL-" + k);       // 83..123
 		for (const k of BASE_KEYS_41) CANDIDATE_KEY_POOL.push("ALT-" + k);        // 124..164
 		for (const k of NUMPAD_DIGITS_10) CANDIDATE_KEY_POOL.push("CTRL-" + k);   // 165..174
+		for (const f of F_KEYS_12) CANDIDATE_KEY_POOL.push(f);                    // 175..186
+		for (const f of F_KEYS_12) { if (f !== "F10") CANDIDATE_KEY_POOL.push("SHIFT-" + f); } // 187..197
+		for (const f of F_KEYS_12) { if (f !== "F4") CANDIDATE_KEY_POOL.push("CTRL-" + f); }   // 198..208
+		for (const f of F_KEYS_12) CANDIDATE_KEY_POOL.push("CTRL-SHIFT-" + f);    // 209..220
+		for (const f of F_KEYS_12) CANDIDATE_KEY_POOL.push("ALT-SHIFT-" + f);     // 221..232
+		for (const f of F_KEYS_12) CANDIDATE_KEY_POOL.push("ALT-CTRL-SHIFT-" + f); // 233..244
+		for (let i = 0; i < 11; i++) CANDIDATE_KEY_POOL.push("ALT-CTRL-SHIFT-" + BASE_KEYS_41[i]); // 245..255
 
 		function resolvePoolIndexToKeyCombo(poolIndex) {
-			const idx = Math.max(1, Math.min(174, Number(poolIndex) || 1));
+			const idx = Math.max(1, Math.min(255, Number(poolIndex) || 1));
 			return CANDIDATE_KEY_POOL[idx - 1];
 		}
 
@@ -185,6 +229,41 @@
 		const globalSlotPreview = document.getElementById("globalSlotPreview");
 		const wowTargetPreview = document.getElementById("wowTargetPreview");
 		const bindingPreview = document.getElementById("bindingPreview");
+		const freeKeybindsPreview = document.getElementById("freeKeybindsPreview");
+		const freeKeybindsWarning = document.getElementById("freeKeybindsWarning");
+		const outdatedAddonWarning = document.getElementById("outdatedAddonWarning");
+
+		let liveFreeKeybinds = null;
+		let liveTelemetryActive = false;
+		let liveLegacyV1Detected = false;
+
+		function updateFreeKeybindsDisplay() {
+			outdatedAddonWarning.className = liveLegacyV1Detected ? "warning-box visible" : "warning-box";
+			if (liveLegacyV1Detected) {
+				freeKeybindsPreview.textContent = "Outdated Addon (v1)";
+				freeKeybindsPreview.className = "badge empty";
+				freeKeybindsWarning.className = "warning-box";
+				return;
+			}
+			if (!liveTelemetryActive || liveFreeKeybinds === null || liveFreeKeybinds === undefined) {
+				freeKeybindsPreview.textContent = "Waiting for WoW...";
+				freeKeybindsPreview.className = "badge";
+				freeKeybindsWarning.className = "warning-box";
+				return;
+			}
+			const count = Math.max(0, Number(liveFreeKeybinds) || 0);
+			freeKeybindsPreview.textContent = `${count} / 255 free`;
+			if (count === 0) {
+				freeKeybindsPreview.className = "badge empty";
+				freeKeybindsWarning.className = "warning-box visible";
+			} else if (count <= 10) {
+				freeKeybindsPreview.className = "badge low";
+				freeKeybindsWarning.className = "warning-box";
+			} else {
+				freeKeybindsPreview.className = "badge";
+				freeKeybindsWarning.className = "warning-box";
+			}
+		}
 
 		const groupsMap = new Map();
 		for (const cat of CATEGORIES) {
@@ -348,6 +427,18 @@
 						if (p.slot && p.activeKeyCombo) {
 							liveComboBySlot[String(p.slot)] = p.activeKeyCombo;
 						}
+						if (typeof p.telemetryActive === "boolean") {
+							liveTelemetryActive = p.telemetryActive;
+						}
+						if (typeof p.legacyV1Detected === "boolean") {
+							liveLegacyV1Detected = p.legacyV1Detected;
+						}
+						if (typeof p.freeKeybinds === "number") {
+							liveFreeKeybinds = p.freeKeybinds;
+						} else if (p.freeKeybinds === null) {
+							liveFreeKeybinds = null;
+						}
+						updateFreeKeybindsDisplay();
 						const cat = findCategoryById(categorySelect.value);
 						const buttonIdx = Math.max(1, Math.min(cat.count, Number.parseInt(buttonSelect.value, 10) || 1));
 						const globalSlot = cat.startSlot + (buttonIdx - 1);

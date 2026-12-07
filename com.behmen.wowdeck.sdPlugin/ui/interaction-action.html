@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,minimum-scale=1,user-scalable=no,minimal-ui,viewport-fit=cover" />
+	<title>WoWDeck Interaction &amp; Emotes</title>
+	<style>
+		:root {
+			--bg-color: #2d2d2d;
+			--card-bg: #232323;
+			--border-color: #3d3d3d;
+			--text-primary: #d8d8d8;
+			--text-muted: #969696;
+			--accent-gold: #f8b700;
+		}
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			padding: 12px 14px;
+			font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+			font-size: 12px;
+			color: var(--text-primary);
+			background-color: var(--bg-color);
+			user-select: none;
+		}
+		.sdpi-wrapper { display: flex; flex-direction: column; gap: 10px; }
+		.sdpi-item { display: flex; align-items: center; gap: 10px; }
+		.sdpi-item-label { width: 95px; flex-shrink: 0; text-align: right; color: var(--text-muted); font-weight: 500; }
+		.sdpi-item-value { flex: 1; }
+		select {
+			width: 100%; padding: 6px 8px; background-color: #3b3b3b; color: #ffffff;
+			border: 1px solid #505050; border-radius: 4px; font-size: 12px; outline: none;
+		}
+		select:focus { border-color: var(--accent-gold); }
+		.info-card {
+			background-color: var(--card-bg); border: 1px solid var(--border-color);
+			border-left: 3px solid var(--accent-gold); border-radius: 4px;
+			padding: 10px 12px; line-height: 1.45; margin-top: 2px;
+		}
+		.info-title { font-weight: 600; color: var(--accent-gold); margin-bottom: 4px; }
+		.info-row {
+			display: flex; justify-content: space-between; align-items: center;
+			gap: 8px; color: var(--text-muted); font-size: 11px; margin-top: 3px;
+		}
+		.badge {
+			font-family: Consolas, monospace; color: #e2e8f0; background: #333842;
+			padding: 1px 5px; border-radius: 3px; text-align: right;
+		}
+		.badge.low { color: #fbbf24; background: #423315; }
+		.badge.empty { color: #fca5a5; background: #4a1c1c; }
+		.warning-box {
+			display: none; margin-top: 8px; padding: 7px 9px; border-radius: 4px;
+			background: rgba(185, 28, 28, 0.22); border: 1px solid #ef4444;
+			color: #fecaca; font-size: 11px; line-height: 1.4;
+		}
+		.warning-box.visible { display: block; }
+	</style>
+</head>
+<body>
+	<div class="sdpi-wrapper">
+		<div class="sdpi-item">
+			<div class="sdpi-item-label">Action</div>
+			<div class="sdpi-item-value">
+				<select id="actionSelect" aria-label="Interaction or Emote Selection"></select>
+			</div>
+		</div>
+
+		<div class="info-card">
+			<div class="info-title" id="actionTitle">Interact with Target</div>
+			<div class="info-row">
+				<span>Action ID:</span>
+				<span class="badge" id="actionIdPreview">#401</span>
+			</div>
+			<div class="info-row">
+				<span>WoW API / Binding:</span>
+				<span class="badge" id="wowTargetPreview">INTERACTTARGET</span>
+			</div>
+			<div class="info-row">
+				<span>Zero-Config Keybinding:</span>
+				<span class="badge" id="bindingPreview">Waiting for WoW telemetry...</span>
+			</div>
+			<div class="info-row">
+				<span>Free Pool Keybinds:</span>
+				<span class="badge" id="freeKeybindsPreview">Waiting for WoW...</span>
+			</div>
+			<div class="warning-box" id="freeKeybindsWarning">
+				Warning: 0 free keybinds remaining in the 255-key pool. Unbind unused keys in WoW to make room for additional dynamic bindings.
+			</div>
+			<div class="warning-box" id="outdatedAddonWarning">
+				Outdated WoWDeckBridge addon detected (v1) – please update via CurseForge.
+			</div>
+			<div style="margin-top: 8px; color: var(--text-muted); font-size: 11px;">
+				Executed natively via WoW <code>INTERACTTARGET</code> or <code>DoEmote()</code> Lua API without chat command simulation.
+			</div>
+		</div>
+	</div>
+
+	<script>
+		const ACTIONS = [
+			{ actionId: 401, group: "Interaction", label: "Interact with Target", target: "INTERACTTARGET" },
+			{ actionId: 411, group: "Emotes (DoEmote)", label: "Emote: Wave", target: 'DoEmote("WAVE")' },
+			{ actionId: 412, group: "Emotes (DoEmote)", label: "Emote: Dance", target: 'DoEmote("DANCE")' },
+			{ actionId: 413, group: "Emotes (DoEmote)", label: "Emote: Cheer", target: 'DoEmote("CHEER")' },
+			{ actionId: 414, group: "Emotes (DoEmote)", label: "Emote: Laugh", target: 'DoEmote("LAUGH")' },
+			{ actionId: 415, group: "Emotes (DoEmote)", label: "Emote: Thank", target: 'DoEmote("THANK")' },
+			{ actionId: 416, group: "Emotes (DoEmote)", label: "Emote: Hello", target: 'DoEmote("HELLO")' },
+			{ actionId: 417, group: "Emotes (DoEmote)", label: "Emote: Bye", target: 'DoEmote("BYE")' },
+			{ actionId: 418, group: "Emotes (DoEmote)", label: "Emote: Applaud", target: 'DoEmote("APPLAUD")' },
+			{ actionId: 419, group: "Emotes (DoEmote)", label: "Emote: Bow", target: 'DoEmote("BOW")' },
+			{ actionId: 420, group: "Emotes (DoEmote)", label: "Emote: Salute", target: 'DoEmote("SALUTE")' },
+			{ actionId: 421, group: "Emotes (DoEmote)", label: "Emote: Sit", target: 'DoEmote("SIT")' },
+			{ actionId: 422, group: "Emotes (DoEmote)", label: "Emote: Cry", target: 'DoEmote("CRY")' }
+		];
+
+		const actionSelect = document.getElementById("actionSelect");
+		const actionTitle = document.getElementById("actionTitle");
+		const actionIdPreview = document.getElementById("actionIdPreview");
+		const wowTargetPreview = document.getElementById("wowTargetPreview");
+		const bindingPreview = document.getElementById("bindingPreview");
+		const freeKeybindsPreview = document.getElementById("freeKeybindsPreview");
+		const freeKeybindsWarning = document.getElementById("freeKeybindsWarning");
+		const outdatedAddonWarning = document.getElementById("outdatedAddonWarning");
+
+		const groupsMap = new Map();
+		for (const item of ACTIONS) {
+			if (!groupsMap.has(item.group)) {
+				const og = document.createElement("optgroup");
+				og.label = item.group;
+				groupsMap.set(item.group, og);
+				actionSelect.appendChild(og);
+			}
+			const opt = document.createElement("option");
+			opt.value = String(item.actionId);
+			opt.textContent = item.label;
+			groupsMap.get(item.group).appendChild(opt);
+		}
+
+		let liveComboByActionId = {};
+		let liveTelemetryActive = false;
+		let liveLegacyV1Detected = false;
+		let liveFreeKeybinds = null;
+		let websocket = null;
+		let piUUID = null;
+		let actionUUID = "com.behmen.wowdeck.interaction";
+		let currentSettings = { actionId: 401 };
+
+		function updateStatusBadges(actionId) {
+			outdatedAddonWarning.className = liveLegacyV1Detected ? "warning-box visible" : "warning-box";
+			if (liveLegacyV1Detected) {
+				freeKeybindsPreview.textContent = "Outdated Addon (v1)";
+				freeKeybindsPreview.className = "badge empty";
+				freeKeybindsWarning.className = "warning-box";
+				bindingPreview.textContent = "Requires Addon v2+";
+				return;
+			}
+			const combo = liveComboByActionId[String(actionId)] || null;
+			bindingPreview.textContent = combo
+				? "Dynamic (Zero-Collision, active: " + combo + ")"
+				: (liveTelemetryActive ? "Not bound (pool full or loading...)" : "Waiting for WoW telemetry...");
+
+			if (!liveTelemetryActive || liveFreeKeybinds === null || liveFreeKeybinds === undefined) {
+				freeKeybindsPreview.textContent = "Waiting for WoW...";
+				freeKeybindsPreview.className = "badge";
+				freeKeybindsWarning.className = "warning-box";
+				return;
+			}
+			const count = Math.max(0, Number(liveFreeKeybinds) || 0);
+			freeKeybindsPreview.textContent = `${count} / 255 free`;
+			if (count === 0) {
+				freeKeybindsPreview.className = "badge empty";
+				freeKeybindsWarning.className = "warning-box visible";
+			} else if (count <= 10) {
+				freeKeybindsPreview.className = "badge low";
+				freeKeybindsWarning.className = "warning-box";
+			} else {
+				freeKeybindsPreview.className = "badge";
+				freeKeybindsWarning.className = "warning-box";
+			}
+		}
+
+		function setUIFromActionId(actionId) {
+			const item = ACTIONS.find((a) => a.actionId === Number(actionId)) || ACTIONS[0];
+			actionSelect.value = String(item.actionId);
+			actionTitle.textContent = item.label;
+			actionIdPreview.textContent = `#${item.actionId}`;
+			wowTargetPreview.textContent = item.target;
+			updateStatusBadges(item.actionId);
+		}
+
+		function requestStateFromPlugin(actionId) {
+			if (websocket && websocket.readyState === WebSocket.OPEN) {
+				websocket.send(JSON.stringify({
+					action: actionUUID,
+					event: "sendToPlugin",
+					context: piUUID,
+					payload: { event: "requestStaticActionState", actionId }
+				}));
+			}
+		}
+
+		function saveCurrentSelection() {
+			const actionId = Number.parseInt(actionSelect.value, 10) || 401;
+			currentSettings = { ...currentSettings, actionId };
+			setUIFromActionId(actionId);
+			if (websocket && websocket.readyState === WebSocket.OPEN) {
+				websocket.send(JSON.stringify({
+					event: "setSettings",
+					context: piUUID,
+					payload: currentSettings
+				}));
+				requestStateFromPlugin(actionId);
+			}
+		}
+
+		actionSelect.addEventListener("change", saveCurrentSelection);
+
+		function connectElgatoStreamDeckSocket(inPort, inPropertyInspectorUUID, inRegisterEvent, inInfo, inActionInfo) {
+			piUUID = inPropertyInspectorUUID;
+			try {
+				const parsed = JSON.parse(inActionInfo);
+				if (parsed && parsed.action) actionUUID = parsed.action;
+				currentSettings = (parsed && parsed.payload && parsed.payload.settings) || {};
+			} catch {
+				currentSettings = { actionId: 401 };
+			}
+
+			const initialId = Number.parseInt(String(currentSettings.actionId || 401), 10) || 401;
+			setUIFromActionId(initialId);
+
+			websocket = new WebSocket("ws://127.0.0.1:" + inPort);
+			websocket.onopen = function () {
+				websocket.send(JSON.stringify({ event: inRegisterEvent, uuid: inPropertyInspectorUUID }));
+				requestStateFromPlugin(initialId);
+			};
+
+			websocket.onmessage = function (evt) {
+				try {
+					const msg = JSON.parse(evt.data);
+					if (msg.event === "didReceiveSettings" && msg.payload && msg.payload.settings) {
+						currentSettings = msg.payload.settings;
+						setUIFromActionId(Number.parseInt(String(currentSettings.actionId || 401), 10) || 401);
+					} else if (msg.event === "sendToPropertyInspector" && msg.payload) {
+						const p = msg.payload;
+						if (p.staticComboByActionId && typeof p.staticComboByActionId === "object") {
+							liveComboByActionId = { ...p.staticComboByActionId };
+						}
+						if (typeof p.telemetryActive === "boolean") liveTelemetryActive = p.telemetryActive;
+						if (typeof p.legacyV1Detected === "boolean") liveLegacyV1Detected = p.legacyV1Detected;
+						if (typeof p.freeKeybinds === "number") liveFreeKeybinds = p.freeKeybinds;
+						else if (p.freeKeybinds === null) liveFreeKeybinds = null;
+						updateStatusBadges(Number.parseInt(actionSelect.value, 10) || 401);
+					}
+				} catch {
+					// Ignore malformed messages
+				}
+			};
+		}
+
+		setUIFromActionId(401);
+	</script>
+</body>
+</html>

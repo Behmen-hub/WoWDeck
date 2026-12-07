@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,minimum-scale=1,user-scalable=no,minimal-ui,viewport-fit=cover" />
+	<title>WoWDeck Markers &amp; Group Tools</title>
+	<style>
+		:root {
+			--bg-color: #2d2d2d;
+			--card-bg: #232323;
+			--border-color: #3d3d3d;
+			--text-primary: #d8d8d8;
+			--text-muted: #969696;
+			--accent-gold: #f8b700;
+		}
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			padding: 12px 14px;
+			font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+			font-size: 12px;
+			color: var(--text-primary);
+			background-color: var(--bg-color);
+			user-select: none;
+		}
+		.sdpi-wrapper { display: flex; flex-direction: column; gap: 10px; }
+		.sdpi-item { display: flex; align-items: center; gap: 10px; }
+		.sdpi-item-label { width: 95px; flex-shrink: 0; text-align: right; color: var(--text-muted); font-weight: 500; }
+		.sdpi-item-value { flex: 1; }
+		select {
+			width: 100%; padding: 6px 8px; background-color: #3b3b3b; color: #ffffff;
+			border: 1px solid #505050; border-radius: 4px; font-size: 12px; outline: none;
+		}
+		select:focus { border-color: var(--accent-gold); }
+		.info-card {
+			background-color: var(--card-bg); border: 1px solid var(--border-color);
+			border-left: 3px solid var(--accent-gold); border-radius: 4px;
+			padding: 10px 12px; line-height: 1.45; margin-top: 2px;
+		}
+		.info-title { font-weight: 600; color: var(--accent-gold); margin-bottom: 4px; }
+		.info-row {
+			display: flex; justify-content: space-between; align-items: center;
+			gap: 8px; color: var(--text-muted); font-size: 11px; margin-top: 3px;
+		}
+		.badge {
+			font-family: Consolas, monospace; color: #e2e8f0; background: #333842;
+			padding: 1px 5px; border-radius: 3px; text-align: right;
+		}
+		.badge.low { color: #fbbf24; background: #423315; }
+		.badge.empty { color: #fca5a5; background: #4a1c1c; }
+		.warning-box {
+			display: none; margin-top: 8px; padding: 7px 9px; border-radius: 4px;
+			background: rgba(185, 28, 28, 0.22); border: 1px solid #ef4444;
+			color: #fecaca; font-size: 11px; line-height: 1.4;
+		}
+		.warning-box.visible { display: block; }
+		.note-box {
+			display: none; margin-top: 8px; padding: 6px 8px; border-radius: 4px;
+			background: rgba(56, 189, 248, 0.14); border: 1px solid #38bdf8;
+			color: #bae6fd; font-size: 11px; line-height: 1.35;
+		}
+		.note-box.visible { display: block; }
+	</style>
+</head>
+<body>
+	<div class="sdpi-wrapper">
+		<div class="sdpi-item">
+			<div class="sdpi-item-label">Category</div>
+			<div class="sdpi-item-value">
+				<select id="categorySelect" aria-label="Category Selection"></select>
+			</div>
+		</div>
+
+		<div class="sdpi-item">
+			<div class="sdpi-item-label">Action</div>
+			<div class="sdpi-item-value">
+				<select id="actionSelect" aria-label="Action Selection"></select>
+			</div>
+		</div>
+
+		<div class="info-card">
+			<div class="info-title" id="actionTitle">Star Marker</div>
+			<div class="info-row">
+				<span>Action ID:</span>
+				<span class="badge" id="actionIdPreview">#101</span>
+			</div>
+			<div class="info-row">
+				<span>WoW Command / Target:</span>
+				<span class="badge" id="wowTargetPreview">RAIDTARGET1</span>
+			</div>
+			<div class="info-row">
+				<span>Zero-Config Keybinding:</span>
+				<span class="badge" id="bindingPreview">Waiting for WoW telemetry...</span>
+			</div>
+			<div class="info-row">
+				<span>Free Pool Keybinds:</span>
+				<span class="badge" id="freeKeybindsPreview">Waiting for WoW...</span>
+			</div>
+			<div class="note-box" id="worldMarkerNote">
+				World Markers use <code>/wm [@cursor] 1..8</code> and <code>/cwm all</code> natively in both WoW Forever and Retail (requires an active party or raid).
+			</div>
+			<div class="warning-box" id="freeKeybindsWarning">
+				Warning: 0 free keybinds remaining in the 255-key pool. Unbind unused keys in WoW to make room for additional dynamic bindings.
+			</div>
+			<div class="warning-box" id="outdatedAddonWarning">
+				Outdated WoWDeckBridge addon detected (v1) – please update via CurseForge.
+			</div>
+		</div>
+	</div>
+
+	<script>
+		const GROUPS = [
+			{
+				id: "raid-marker",
+				label: "Raid Target Markers (1–8 & Clear)",
+				items: [
+					{ actionId: 101, label: "Star Marker", target: "RAIDTARGET1" },
+					{ actionId: 102, label: "Circle Marker", target: "RAIDTARGET2" },
+					{ actionId: 103, label: "Diamond Marker", target: "RAIDTARGET3" },
+					{ actionId: 104, label: "Triangle Marker", target: "RAIDTARGET4" },
+					{ actionId: 105, label: "Moon Marker", target: "RAIDTARGET5" },
+					{ actionId: 106, label: "Square Marker", target: "RAIDTARGET6" },
+					{ actionId: 107, label: "Cross Marker", target: "RAIDTARGET7" },
+					{ actionId: 108, label: "Skull Marker", target: "RAIDTARGET8" },
+					{ actionId: 109, label: "Clear Target Marker", target: "RAIDTARGETNONE" }
+				]
+			},
+			{
+				id: "world-marker",
+				label: "World Markers (Ground Flares 1–8 & Clear)",
+				items: [
+					{ actionId: 111, label: "World Marker 1 (Blue Square)", target: "/wm [@cursor] 1" },
+					{ actionId: 112, label: "World Marker 2 (Green Triangle)", target: "/wm [@cursor] 2" },
+					{ actionId: 113, label: "World Marker 3 (Purple Diamond)", target: "/wm [@cursor] 3" },
+					{ actionId: 114, label: "World Marker 4 (Red Cross)", target: "/wm [@cursor] 4" },
+					{ actionId: 115, label: "World Marker 5 (Yellow Star)", target: "/wm [@cursor] 5" },
+					{ actionId: 116, label: "World Marker 6 (Orange Circle)", target: "/wm [@cursor] 6" },
+					{ actionId: 117, label: "World Marker 7 (Silver Moon)", target: "/wm [@cursor] 7" },
+					{ actionId: 118, label: "World Marker 8 (White Skull)", target: "/wm [@cursor] 8" },
+					{ actionId: 119, label: "Clear All World Markers", target: "/cwm all" }
+				]
+			},
+			{
+				id: "world-ping",
+				label: "World Ping System (5 Commands)",
+				items: [
+					{ actionId: 201, label: "Ping (Default)", target: "PING / /ping" },
+					{ actionId: 202, label: "Ping: Attack", target: "PINGATTACK / /ping attack" },
+					{ actionId: 203, label: "Ping: Warning", target: "PINGWARNING / /ping warning" },
+					{ actionId: 204, label: "Ping: On My Way", target: "PINGONMYWAY / /ping onmyway" },
+					{ actionId: 205, label: "Ping: Assist", target: "PINGASSIST / /ping assist" }
+				]
+			},
+			{
+				id: "group-tool",
+				label: "Group Tools (Ready Check & Pull)",
+				items: [
+					{ actionId: 301, label: "Ready Check", target: "DoReadyCheck()" },
+					{ actionId: 302, label: "Pull Countdown (10s)", target: "C_PartyInfo.DoCountdown(10)" }
+				]
+			}
+		];
+
+		const categorySelect = document.getElementById("categorySelect");
+		const actionSelect = document.getElementById("actionSelect");
+		const actionTitle = document.getElementById("actionTitle");
+		const actionIdPreview = document.getElementById("actionIdPreview");
+		const wowTargetPreview = document.getElementById("wowTargetPreview");
+		const bindingPreview = document.getElementById("bindingPreview");
+		const freeKeybindsPreview = document.getElementById("freeKeybindsPreview");
+		const freeKeybindsWarning = document.getElementById("freeKeybindsWarning");
+		const outdatedAddonWarning = document.getElementById("outdatedAddonWarning");
+		const worldMarkerNote = document.getElementById("worldMarkerNote");
+
+		for (const grp of GROUPS) {
+			const opt = document.createElement("option");
+			opt.value = grp.id;
+			opt.textContent = grp.label;
+			categorySelect.appendChild(opt);
+		}
+
+		let liveComboByActionId = {};
+		let liveTelemetryActive = false;
+		let liveLegacyV1Detected = false;
+		let liveFreeKeybinds = null;
+		let websocket = null;
+		let piUUID = null;
+		let actionUUID = "com.behmen.wowdeck.group-tools";
+		let currentSettings = { actionId: 101 };
+
+		function findActionLocation(actionId) {
+			for (const grp of GROUPS) {
+				const item = grp.items.find((i) => i.actionId === actionId);
+				if (item) return { grp, item };
+			}
+			return { grp: GROUPS[0], item: GROUPS[0].items[0] };
+		}
+
+		function populateActionsForGroup(grp, selectedId) {
+			actionSelect.innerHTML = "";
+			for (const item of grp.items) {
+				const opt = document.createElement("option");
+				opt.value = String(item.actionId);
+				opt.textContent = item.label;
+				actionSelect.appendChild(opt);
+			}
+			actionSelect.value = String(selectedId);
+		}
+
+		function updateStatusBadges(actionId) {
+			outdatedAddonWarning.className = liveLegacyV1Detected ? "warning-box visible" : "warning-box";
+			if (liveLegacyV1Detected) {
+				freeKeybindsPreview.textContent = "Outdated Addon (v1)";
+				freeKeybindsPreview.className = "badge empty";
+				freeKeybindsWarning.className = "warning-box";
+				bindingPreview.textContent = "Requires Addon v2+";
+				return;
+			}
+
+			const combo = liveComboByActionId[String(actionId)] || null;
+			bindingPreview.textContent = combo
+				? "Dynamic (Zero-Collision, active: " + combo + ")"
+				: (liveTelemetryActive ? "Not bound (pool full or loading...)" : "Waiting for WoW telemetry...");
+
+			if (!liveTelemetryActive || liveFreeKeybinds === null || liveFreeKeybinds === undefined) {
+				freeKeybindsPreview.textContent = "Waiting for WoW...";
+				freeKeybindsPreview.className = "badge";
+				freeKeybindsWarning.className = "warning-box";
+				return;
+			}
+			const count = Math.max(0, Number(liveFreeKeybinds) || 0);
+			freeKeybindsPreview.textContent = `${count} / 255 free`;
+			if (count === 0) {
+				freeKeybindsPreview.className = "badge empty";
+				freeKeybindsWarning.className = "warning-box visible";
+			} else if (count <= 10) {
+				freeKeybindsPreview.className = "badge low";
+				freeKeybindsWarning.className = "warning-box";
+			} else {
+				freeKeybindsPreview.className = "badge";
+				freeKeybindsWarning.className = "warning-box";
+			}
+		}
+
+		function setUIFromActionId(actionId) {
+			const { grp, item } = findActionLocation(Number(actionId) || 101);
+			categorySelect.value = grp.id;
+			populateActionsForGroup(grp, item.actionId);
+			actionTitle.textContent = item.label;
+			actionIdPreview.textContent = `#${item.actionId}`;
+			wowTargetPreview.textContent = item.target;
+			worldMarkerNote.className = grp.id === "world-marker" ? "note-box visible" : "note-box";
+			updateStatusBadges(item.actionId);
+		}
+
+		function requestStateFromPlugin(actionId) {
+			if (websocket && websocket.readyState === WebSocket.OPEN) {
+				websocket.send(JSON.stringify({
+					action: actionUUID,
+					event: "sendToPlugin",
+					context: piUUID,
+					payload: { event: "requestStaticActionState", actionId }
+				}));
+			}
+		}
+
+		function saveCurrentSelection() {
+			const actionId = Number.parseInt(actionSelect.value, 10) || 101;
+			currentSettings = { ...currentSettings, actionId };
+			setUIFromActionId(actionId);
+			if (websocket && websocket.readyState === WebSocket.OPEN) {
+				websocket.send(JSON.stringify({
+					event: "setSettings",
+					context: piUUID,
+					payload: currentSettings
+				}));
+				requestStateFromPlugin(actionId);
+			}
+		}
+
+		categorySelect.addEventListener("change", function () {
+			const grp = GROUPS.find((g) => g.id === categorySelect.value) || GROUPS[0];
+			populateActionsForGroup(grp, grp.items[0].actionId);
+			saveCurrentSelection();
+		});
+
+		actionSelect.addEventListener("change", saveCurrentSelection);
+
+		function connectElgatoStreamDeckSocket(inPort, inPropertyInspectorUUID, inRegisterEvent, inInfo, inActionInfo) {
+			piUUID = inPropertyInspectorUUID;
+			try {
+				const parsed = JSON.parse(inActionInfo);
+				if (parsed && parsed.action) actionUUID = parsed.action;
+				currentSettings = (parsed && parsed.payload && parsed.payload.settings) || {};
+			} catch {
+				currentSettings = { actionId: 101 };
+			}
+
+			const initialId = Number.parseInt(String(currentSettings.actionId || 101), 10) || 101;
+			setUIFromActionId(initialId);
+
+			websocket = new WebSocket("ws://127.0.0.1:" + inPort);
+			websocket.onopen = function () {
+				websocket.send(JSON.stringify({ event: inRegisterEvent, uuid: inPropertyInspectorUUID }));
+				requestStateFromPlugin(initialId);
+			};
+
+			websocket.onmessage = function (evt) {
+				try {
+					const msg = JSON.parse(evt.data);
+					if (msg.event === "didReceiveSettings" && msg.payload && msg.payload.settings) {
+						currentSettings = msg.payload.settings;
+						setUIFromActionId(Number.parseInt(String(currentSettings.actionId || 101), 10) || 101);
+					} else if (msg.event === "sendToPropertyInspector" && msg.payload) {
+						const p = msg.payload;
+						if (p.staticComboByActionId && typeof p.staticComboByActionId === "object") {
+							liveComboByActionId = { ...p.staticComboByActionId };
+						}
+						if (typeof p.telemetryActive === "boolean") liveTelemetryActive = p.telemetryActive;
+						if (typeof p.legacyV1Detected === "boolean") liveLegacyV1Detected = p.legacyV1Detected;
+						if (typeof p.freeKeybinds === "number") liveFreeKeybinds = p.freeKeybinds;
+						else if (p.freeKeybinds === null) liveFreeKeybinds = null;
+						updateStatusBadges(Number.parseInt(actionSelect.value, 10) || 101);
+					}
+				} catch {
+					// Ignore malformed messages
+				}
+			};
+		}
+
+		setUIFromActionId(101);
+	</script>
+</body>
+</html>

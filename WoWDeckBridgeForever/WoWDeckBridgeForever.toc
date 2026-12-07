@@ -1,7 +1,7 @@
 ## Interface: 16001, 11506, 110000
 ## Title: WoWDeckBridge Forever
-## Notes: Bidirectional optical telemetry strip (TOPLEFT 234x1) and dynamic Zero-Collision SecureActionButton bindings for Elgato Stream Deck (116 Slots).
+## Notes: Bidirectional Protocol v2 optical telemetry strip (TOPLEFT 242x2) and dynamic Zero-Collision 255-key SecureActionButton bindings (116 Action Slots, 39 Static Actions, 20 WDA_/WDC_ Macros).
 ## Author: Behmen
-## Version: 1.0.3
+## Version: 2.0.0
 
 WoWDeckBridge.lua

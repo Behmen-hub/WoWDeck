@@ -167,6 +167,35 @@ namespace WoWDeckNative
             0x69  // "NUMPAD9"
         };
 
+        // 12 Function Keys (F1..F12) — F13..F24 are ignored by WoW Forever
+        private static readonly ushort[] F_KEYS_12_VK = new ushort[]
+        {
+            0x70, // "F1"
+            0x71, // "F2"
+            0x72, // "F3"
+            0x73, // "F4"
+            0x74, // "F5"
+            0x75, // "F6"
+            0x76, // "F7"
+            0x77, // "F8"
+            0x78, // "F9"
+            0x79, // "F10"
+            0x7A, // "F11"
+            0x7B  // "F12"
+        };
+
+        // SHIFT-F1..F12 excluding F10 (11 entries: 187..197)
+        private static readonly ushort[] F_KEYS_NO_F10_11_VK = new ushort[]
+        {
+            0x70, 0x71, 0x72, 0x73, 0x74, 0x75, 0x76, 0x77, 0x78, 0x7A, 0x7B
+        };
+
+        // CTRL-F1..F12 excluding F4 (11 entries: 198..208)
+        private static readonly ushort[] F_KEYS_NO_F4_11_VK = new ushort[]
+        {
+            0x70, 0x71, 0x72, 0x74, 0x75, 0x76, 0x77, 0x78, 0x79, 0x7A, 0x7B
+        };
+
         [StructLayout(LayoutKind.Sequential)]
         private struct BITMAPINFOHEADER
         {
@@ -323,7 +352,7 @@ namespace WoWDeckNative
                             int reportedIndex = poolIndex > 0 ? poolIndex : slot;
                             Console.WriteLine("{\"ok\":true,\"slot\":" + reportedIndex + ",\"poolIndex\":" + reportedIndex + ",\"vkCode\":" + explicitVk + "}");
                         }
-                        else if (poolIndex >= 1 && poolIndex <= 174)
+                        else if (poolIndex >= 1 && poolIndex <= 255)
                         {
                             EnsureWoWWindowFocused();
                             ushort vk;
@@ -332,7 +361,7 @@ namespace WoWDeckNative
                             SendStagedKeyCombo(vk, ctrl, alt, shift);
                             Console.WriteLine("{\"ok\":true,\"slot\":" + poolIndex + ",\"poolIndex\":" + poolIndex + ",\"vkCode\":" + vk + "}");
                         }
-                        else if (slot >= 1 && slot <= 174)
+                        else if (slot >= 1 && slot <= 255)
                         {
                             EnsureWoWWindowFocused();
                             ushort vk;
@@ -656,7 +685,7 @@ namespace WoWDeckNative
         public static void ResolvePoolIndexBinding(int poolIndex, out ushort vk, out bool ctrl, out bool alt, out bool shift)
         {
             if (poolIndex < 1) poolIndex = 1;
-            if (poolIndex > 174) poolIndex = 174;
+            if (poolIndex > 255) poolIndex = 255;
 
             // 1..41: CTRL-SHIFT + BASE_KEYS_41_VK[0..40]
             if (poolIndex <= 41)
@@ -699,10 +728,80 @@ namespace WoWDeckNative
             }
 
             // 165..174: CTRL + NUMPAD_DIGITS_10_VK[0..9]
-            vk = NUMPAD_DIGITS_10_VK[poolIndex - 165];
+            if (poolIndex <= 174)
+            {
+                vk = NUMPAD_DIGITS_10_VK[poolIndex - 165];
+                ctrl = true;
+                alt = false;
+                shift = false;
+                return;
+            }
+
+            // 175..186: Unmodified F1..F12
+            if (poolIndex <= 186)
+            {
+                vk = F_KEYS_12_VK[poolIndex - 175];
+                ctrl = false;
+                alt = false;
+                shift = false;
+                return;
+            }
+
+            // 187..197: SHIFT-F1..F12 excluding F10
+            if (poolIndex <= 197)
+            {
+                vk = F_KEYS_NO_F10_11_VK[poolIndex - 187];
+                ctrl = false;
+                alt = false;
+                shift = true;
+                return;
+            }
+
+            // 198..208: CTRL-F1..F12 excluding F4
+            if (poolIndex <= 208)
+            {
+                vk = F_KEYS_NO_F4_11_VK[poolIndex - 198];
+                ctrl = true;
+                alt = false;
+                shift = false;
+                return;
+            }
+
+            // 209..220: CTRL-SHIFT-F1..F12
+            if (poolIndex <= 220)
+            {
+                vk = F_KEYS_12_VK[poolIndex - 209];
+                ctrl = true;
+                alt = false;
+                shift = true;
+                return;
+            }
+
+            // 221..232: ALT-SHIFT-F1..F12
+            if (poolIndex <= 232)
+            {
+                vk = F_KEYS_12_VK[poolIndex - 221];
+                ctrl = false;
+                alt = true;
+                shift = true;
+                return;
+            }
+
+            // 233..244: ALT-CTRL-SHIFT-F1..F12
+            if (poolIndex <= 244)
+            {
+                vk = F_KEYS_12_VK[poolIndex - 233];
+                ctrl = true;
+                alt = true;
+                shift = true;
+                return;
+            }
+
+            // 245..255: ALT-CTRL-SHIFT- + BASE_KEYS_41_VK[0..10]
+            vk = BASE_KEYS_41_VK[poolIndex - 245];
             ctrl = true;
-            alt = false;
-            shift = false;
+            alt = true;
+            shift = true;
         }
 
         public static void ResolveSlotBinding(int slot, out ushort vk, out bool ctrl, out bool alt, out bool shift)
@@ -727,14 +826,14 @@ namespace WoWDeckNative
 
         private static void SendStagedKeyCombo(ushort vkTarget, bool ctrl, bool alt, bool shift)
         {
-            // Strictly prevent AltGr (CTRL + ALT) on German QWERTZ keyboards
-            if (ctrl && alt)
+            // Strictly prevent pure AltGr (CTRL + ALT without SHIFT) on DE/FR keyboards
+            if (ctrl && alt && !shift)
             {
                 alt = false;
             }
 
             // 1. Modifiers KeyDown -> Sleep(15)
-            List<INPUT> modDown = new List<INPUT>(2);
+            List<INPUT> modDown = new List<INPUT>(3);
             if (ctrl) modDown.Add(CreateKeyInput(VK_LCONTROL, false));
             if (alt) modDown.Add(CreateKeyInput(VK_LMENU, false));
             if (shift) modDown.Add(CreateKeyInput(VK_LSHIFT, false));
@@ -759,7 +858,7 @@ namespace WoWDeckNative
             if (modDown.Count > 0)
             {
                 Thread.Sleep(15);
-                List<INPUT> modUp = new List<INPUT>(2);
+                List<INPUT> modUp = new List<INPUT>(3);
                 if (shift) modUp.Add(CreateKeyInput(VK_LSHIFT, true));
                 if (alt) modUp.Add(CreateKeyInput(VK_LMENU, true));
                 if (ctrl) modUp.Add(CreateKeyInput(VK_LCONTROL, true));

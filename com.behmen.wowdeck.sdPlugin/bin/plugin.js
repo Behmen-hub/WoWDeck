@@ -4899,12 +4899,12 @@ var NEVER = Object.freeze({
 // @__NO_SIDE_EFFECTS__
 function $constructor(name, initializer2, params) {
   function init(inst, def) {
-    var _a2;
+    var _a6;
     Object.defineProperty(inst, "_zod", {
       value: inst._zod ?? {},
       enumerable: false
     });
-    (_a2 = inst._zod).traits ?? (_a2.traits = /* @__PURE__ */ new Set());
+    (_a6 = inst._zod).traits ?? (_a6.traits = /* @__PURE__ */ new Set());
     inst._zod.traits.add(name);
     initializer2(inst, def);
     for (const k in _.prototype) {
@@ -4919,10 +4919,10 @@ function $constructor(name, initializer2, params) {
   }
   Object.defineProperty(Definition, "name", { value: name });
   function _(def) {
-    var _a2;
+    var _a6;
     const inst = params?.Parent ? new Definition() : this;
     init(inst, def);
-    (_a2 = inst._zod).deferred ?? (_a2.deferred = []);
+    (_a6 = inst._zod).deferred ?? (_a6.deferred = []);
     for (const fn of inst._zod.deferred) {
       fn();
     }
@@ -5413,8 +5413,8 @@ function aborted(x, startIndex = 0) {
 }
 function prefixIssues(path9, issues) {
   return issues.map((iss) => {
-    var _a2;
-    (_a2 = iss).path ?? (_a2.path = []);
+    var _a6;
+    (_a6 = iss).path ?? (_a6.path = []);
     iss.path.unshift(path9);
     return iss;
   });
@@ -5553,7 +5553,7 @@ function treeifyError(error40, _mapper) {
   };
   const result = { errors: [] };
   const processError = (error41, path9 = []) => {
-    var _a2, _b;
+    var _a6, _b;
     for (const issue2 of error41.issues) {
       if (issue2.code === "invalid_union" && issue2.errors.length) {
         issue2.errors.map((issues) => processError({ issues }, issue2.path));
@@ -5574,7 +5574,7 @@ function treeifyError(error40, _mapper) {
           const terminal = i === fullpath.length - 1;
           if (typeof el === "string") {
             curr.properties ?? (curr.properties = {});
-            (_a2 = curr.properties)[el] ?? (_a2[el] = { errors: [] });
+            (_a6 = curr.properties)[el] ?? (_a6[el] = { errors: [] });
             curr = curr.properties[el];
           } else {
             curr.items ?? (curr.items = []);
@@ -5787,10 +5787,10 @@ var uppercase = /^[^a-z]*$/;
 
 // node_modules/zod/v4/core/checks.js
 var $ZodCheck = /* @__PURE__ */ $constructor("$ZodCheck", (inst, def) => {
-  var _a2;
+  var _a6;
   inst._zod ?? (inst._zod = {});
   inst._zod.def = def;
-  (_a2 = inst._zod).onattach ?? (_a2.onattach = []);
+  (_a6 = inst._zod).onattach ?? (_a6.onattach = []);
 });
 var numericOriginMap = {
   number: "number",
@@ -5856,8 +5856,8 @@ var $ZodCheckGreaterThan = /* @__PURE__ */ $constructor("$ZodCheckGreaterThan", 
 var $ZodCheckMultipleOf = /* @__PURE__ */ $constructor("$ZodCheckMultipleOf", (inst, def) => {
   $ZodCheck.init(inst, def);
   inst._zod.onattach.push((inst2) => {
-    var _a2;
-    (_a2 = inst2._zod.bag).multipleOf ?? (_a2.multipleOf = def.value);
+    var _a6;
+    (_a6 = inst2._zod.bag).multipleOf ?? (_a6.multipleOf = def.value);
   });
   inst._zod.check = (payload) => {
     if (typeof payload.value !== typeof def.value)
@@ -5983,9 +5983,9 @@ var $ZodCheckBigIntFormat = /* @__PURE__ */ $constructor("$ZodCheckBigIntFormat"
   };
 });
 var $ZodCheckMaxSize = /* @__PURE__ */ $constructor("$ZodCheckMaxSize", (inst, def) => {
-  var _a2;
+  var _a6;
   $ZodCheck.init(inst, def);
-  (_a2 = inst._zod.def).when ?? (_a2.when = (payload) => {
+  (_a6 = inst._zod.def).when ?? (_a6.when = (payload) => {
     const val = payload.value;
     return !nullish(val) && val.size !== void 0;
   });
@@ -6010,9 +6010,9 @@ var $ZodCheckMaxSize = /* @__PURE__ */ $constructor("$ZodCheckMaxSize", (inst, d
   };
 });
 var $ZodCheckMinSize = /* @__PURE__ */ $constructor("$ZodCheckMinSize", (inst, def) => {
-  var _a2;
+  var _a6;
   $ZodCheck.init(inst, def);
-  (_a2 = inst._zod.def).when ?? (_a2.when = (payload) => {
+  (_a6 = inst._zod.def).when ?? (_a6.when = (payload) => {
     const val = payload.value;
     return !nullish(val) && val.size !== void 0;
   });
@@ -6037,9 +6037,9 @@ var $ZodCheckMinSize = /* @__PURE__ */ $constructor("$ZodCheckMinSize", (inst, d
   };
 });
 var $ZodCheckSizeEquals = /* @__PURE__ */ $constructor("$ZodCheckSizeEquals", (inst, def) => {
-  var _a2;
+  var _a6;
   $ZodCheck.init(inst, def);
-  (_a2 = inst._zod.def).when ?? (_a2.when = (payload) => {
+  (_a6 = inst._zod.def).when ?? (_a6.when = (payload) => {
     const val = payload.value;
     return !nullish(val) && val.size !== void 0;
   });
@@ -6067,9 +6067,9 @@ var $ZodCheckSizeEquals = /* @__PURE__ */ $constructor("$ZodCheckSizeEquals", (i
   };
 });
 var $ZodCheckMaxLength = /* @__PURE__ */ $constructor("$ZodCheckMaxLength", (inst, def) => {
-  var _a2;
+  var _a6;
   $ZodCheck.init(inst, def);
-  (_a2 = inst._zod.def).when ?? (_a2.when = (payload) => {
+  (_a6 = inst._zod.def).when ?? (_a6.when = (payload) => {
     const val = payload.value;
     return !nullish(val) && val.length !== void 0;
   });
@@ -6096,9 +6096,9 @@ var $ZodCheckMaxLength = /* @__PURE__ */ $constructor("$ZodCheckMaxLength", (ins
   };
 });
 var $ZodCheckMinLength = /* @__PURE__ */ $constructor("$ZodCheckMinLength", (inst, def) => {
-  var _a2;
+  var _a6;
   $ZodCheck.init(inst, def);
-  (_a2 = inst._zod.def).when ?? (_a2.when = (payload) => {
+  (_a6 = inst._zod.def).when ?? (_a6.when = (payload) => {
     const val = payload.value;
     return !nullish(val) && val.length !== void 0;
   });
@@ -6125,9 +6125,9 @@ var $ZodCheckMinLength = /* @__PURE__ */ $constructor("$ZodCheckMinLength", (ins
   };
 });
 var $ZodCheckLengthEquals = /* @__PURE__ */ $constructor("$ZodCheckLengthEquals", (inst, def) => {
-  var _a2;
+  var _a6;
   $ZodCheck.init(inst, def);
-  (_a2 = inst._zod.def).when ?? (_a2.when = (payload) => {
+  (_a6 = inst._zod.def).when ?? (_a6.when = (payload) => {
     const val = payload.value;
     return !nullish(val) && val.length !== void 0;
   });
@@ -6156,7 +6156,7 @@ var $ZodCheckLengthEquals = /* @__PURE__ */ $constructor("$ZodCheckLengthEquals"
   };
 });
 var $ZodCheckStringFormat = /* @__PURE__ */ $constructor("$ZodCheckStringFormat", (inst, def) => {
-  var _a2, _b;
+  var _a6, _b;
   $ZodCheck.init(inst, def);
   inst._zod.onattach.push((inst2) => {
     const bag = inst2._zod.bag;
@@ -6167,7 +6167,7 @@ var $ZodCheckStringFormat = /* @__PURE__ */ $constructor("$ZodCheckStringFormat"
     }
   });
   if (def.pattern)
-    (_a2 = inst._zod).check ?? (_a2.check = (payload) => {
+    (_a6 = inst._zod).check ?? (_a6.check = (payload) => {
       def.pattern.lastIndex = 0;
       if (def.pattern.test(payload.value))
         return;
@@ -6368,7 +6368,7 @@ var version = {
 
 // node_modules/zod/v4/core/schemas.js
 var $ZodType = /* @__PURE__ */ $constructor("$ZodType", (inst, def) => {
-  var _a2;
+  var _a6;
   inst ?? (inst = {});
   inst._zod.def = def;
   inst._zod.bag = inst._zod.bag || {};
@@ -6383,7 +6383,7 @@ var $ZodType = /* @__PURE__ */ $constructor("$ZodType", (inst, def) => {
     }
   }
   if (checks.length === 0) {
-    (_a2 = inst._zod).deferred ?? (_a2.deferred = []);
+    (_a6 = inst._zod).deferred ?? (_a6.deferred = []);
     inst._zod.deferred?.push(() => {
       inst._zod.run = inst._zod.parse;
     });
@@ -13749,7 +13749,7 @@ var JSONSchemaGenerator = class {
     this.seen = /* @__PURE__ */ new Map();
   }
   process(schema, _params = { path: [], schemaPath: [] }) {
-    var _a2;
+    var _a6;
     const def = schema._zod.def;
     const formatMap = {
       guid: "uuid",
@@ -14211,7 +14211,7 @@ var JSONSchemaGenerator = class {
       delete result.schema.default;
     }
     if (this.io === "input" && result.schema._prefault)
-      (_a2 = result.schema).default ?? (_a2.default = result.schema._prefault);
+      (_a6 = result.schema).default ?? (_a6.default = result.schema._prefault);
     delete result.schema._prefault;
     const _result = this.seen.get(schema);
     return _result.schema;
@@ -17339,10 +17339,6 @@ var streamDeck = {
 };
 var plugin_default = streamDeck;
 
-// src/actions/slot-action.ts
-import * as path8 from "node:path";
-import { fileURLToPath as fileURLToPath2 } from "node:url";
-
 // src/icon-renderer.ts
 import * as fs4 from "node:fs";
 import * as path6 from "node:path";
@@ -18274,6 +18270,8 @@ var LocalCascReader = class {
 };
 
 // src/icon-renderer.ts
+var HEARTHSTONE_VIRTUAL_SLOT_ID = 1001;
+var HEARTHSTONE_ICON_FILEDATA_ID = 134414;
 var KNOWN_ICON_NAMES = Object.freeze({
   132152: "ability_ghoulfrenzy",
   // PET_ACTION_ATTACK
@@ -18293,8 +18291,12 @@ var KNOWN_ICON_NAMES = Object.freeze({
   // PET_MODE_DEFENSIVE
   132311: "ability_seal",
   // PET_MODE_PASSIVE
-  524348: "ability_hunter_pet_assist"
+  524348: "ability_hunter_pet_assist",
   // PET_MODE_ASSIST
+  134400: "inv_misc_questionmark",
+  // Macro default #showtooltip '?' icon
+  134414: "inv_misc_rune_01"
+  // Hearthstone (item:6948)
 });
 var FALLBACK_FILEDATA_IDS = Object.freeze({
   524348: 132270,
@@ -18872,15 +18874,323 @@ var IconResolverAndRenderer = class {
     }
     return `<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" viewBox="0 0 144 144">${layers.join("")}</svg>`;
   }
+  /**
+   * Renders a crisp English warning key (144x144 QtSvg-compatible, no <filter> tags)
+   * whenever an outdated Protocol v1 WoWDeckBridge addon is detected.
+   */
+  renderOutdatedAddonWarningSvgMarkup() {
+    const layers = [
+      `<rect x="0" y="0" width="144" height="144" rx="16" ry="16" fill="#2A0A0A"/>`,
+      `<rect x="4" y="4" width="136" height="136" rx="13" ry="13" fill="none" stroke="#EF4444" stroke-width="6"/>`,
+      `<polygon points="72,18 96,56 48,56" fill="#F59E0B" stroke="#FFFFFF" stroke-width="2" stroke-linejoin="round"/>`,
+      `<rect x="69.5" y="29" width="5" height="14" rx="2" fill="#1F1209"/>`,
+      `<circle cx="72" cy="49" r="3" fill="#1F1209"/>`,
+      `<text x="72" y="81" text-anchor="middle" font-family="Arial Black, sans-serif" font-size="22" font-weight="900" fill="#FFFFFF">UPDATE</text>`,
+      `<text x="72" y="106" text-anchor="middle" font-family="Arial Black, sans-serif" font-size="22" font-weight="900" fill="#F59E0B">ADDON</text>`,
+      `<text x="72" y="128" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#FCA5A5">CurseForge</text>`
+    ];
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" viewBox="0 0 144 144">${layers.join("")}</svg>`;
+  }
+  renderOutdatedAddonWarningSvgDataUri() {
+    return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(this.renderOutdatedAddonWarningSvgMarkup())}`;
+  }
+  /**
+   * Computes deterministic render signature for the dedicated Hearthstone key.
+   */
+  computeHearthstoneRenderSignature(hs, isBound) {
+    const hasIcon = this.memoryCache.has(HEARTHSTONE_ICON_FILEDATA_ID) ? 1 : 0;
+    if (!hs) {
+      return `hs:standby:${isBound ? 1 : 0}:${hasIcon}`;
+    }
+    const isOnCd = hs.hasHearthstone && (hs.cooldown > 0 || hs.cooldownProgress > 0);
+    const progressKey = isOnCd ? this.getSmoothCooldownProgress(
+      HEARTHSTONE_VIRTUAL_SLOT_ID,
+      hs.cooldown,
+      hs.cooldownProgress,
+      hs.cooldownTotalDuration
+    ).toFixed(4) : "0";
+    return `hs:${hs.hasHearthstone ? 1 : 0}:${hs.isUsable ? 1 : 0}:${hs.onCooldown ? 1 : 0}:${hs.cooldown}:${progressKey}:${isBound ? 1 : 0}:${hasIcon}`;
+  }
+  /**
+   * Renders a 144x144 SVG for the Hearthstone key outside the action bars, including
+   * radial cooldown sweep and minutes/seconds countdown matching slot buttons.
+   */
+  renderHearthstoneSvgMarkup(hs, iconDataUri, isBound) {
+    const layers = [];
+    layers.push(`<rect x="0" y="0" width="144" height="144" rx="16" ry="16" fill="#111622"/>`);
+    if (iconDataUri) {
+      layers.push(
+        `<image x="0" y="0" width="144" height="144" preserveAspectRatio="xMidYMid slice" href="${iconDataUri}"/>`
+      );
+    } else {
+      layers.push(
+        `<rect x="6" y="6" width="132" height="132" rx="12" ry="12" fill="#182235" stroke="#38BDF8" stroke-opacity="0.45" stroke-width="3"/>`,
+        `<polygon points="72,22 108,48 98,108 46,108 36,48" fill="#475569" stroke="#94A3B8" stroke-width="3" stroke-linejoin="round"/>`,
+        `<path d="M 72 44 C 86 44 92 56 84 68 C 78 78 60 72 64 58 C 67 50 77 52 76 60 C 75 66 66 66 68 82" fill="none" stroke="#38BDF8" stroke-width="5" stroke-linecap="round"/>`,
+        `<text x="72" y="128" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#E2E8F0">HEARTHSTONE</text>`
+      );
+    }
+    if (!hs || !hs.hasHearthstone) {
+      this.slotMaxCooldown.delete(HEARTHSTONE_VIRTUAL_SLOT_ID);
+      this.slotCooldownTrackers.delete(HEARTHSTONE_VIRTUAL_SLOT_ID);
+      layers.push(`<rect x="0" y="0" width="144" height="144" fill="#000000" fill-opacity="0.50" />`);
+    } else if (!hs.onCooldown && hs.cooldown <= 0) {
+      this.slotMaxCooldown.delete(HEARTHSTONE_VIRTUAL_SLOT_ID);
+      this.slotCooldownTrackers.delete(HEARTHSTONE_VIRTUAL_SLOT_ID);
+    }
+    if (hs && hs.hasHearthstone && (hs.cooldown > 0 || hs.cooldownProgress > 0)) {
+      const sweepPath = this.buildRadialCooldownSweepPath(
+        HEARTHSTONE_VIRTUAL_SLOT_ID,
+        hs.cooldown,
+        hs.cooldownProgress,
+        hs.cooldownTotalDuration
+      );
+      if (sweepPath) {
+        layers.push(sweepPath);
+      }
+      if (hs.cooldown > 0) {
+        const cdText = hs.cooldown >= 120 ? `${Math.ceil(hs.cooldown / 60)}m` : String(hs.cooldown);
+        const fontSize = cdText.length >= 4 ? 36 : cdText.length === 3 ? 40 : 46;
+        layers.push(
+          `<text x="72" y="74" text-anchor="middle" dominant-baseline="central" font-family="Arial Black, sans-serif" font-size="${fontSize}" font-weight="900" fill="#FFFFFF">${cdText}</text>`
+        );
+      }
+    }
+    if (!isBound) {
+      layers.push(
+        `<circle cx="126" cy="18" r="7" fill="#F59E0B" stroke="#111318" stroke-width="2"/>`
+      );
+    }
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" viewBox="0 0 144 144">${layers.join("")}</svg>`;
+  }
+  renderHearthstoneSvgDataUri(hs, isBound) {
+    const resolvedIcon = this.memoryCache.get(HEARTHSTONE_ICON_FILEDATA_ID) ?? null;
+    const svg = this.renderHearthstoneSvgMarkup(hs, resolvedIcon, isBound);
+    return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+  }
+  computeMacroRenderSignature(iconFileDataId, status) {
+    const hasIcon = status === "ready" && iconFileDataId > 0 && this.memoryCache.has(iconFileDataId) ? 1 : 0;
+    return `macro:${status}:${iconFileDataId}:${hasIcon}`;
+  }
+  /**
+   * Renders a 144x144 QtSvg-safe SVG for a WDA_/WDC_ macro key:
+   * when ready, renders ONLY the pure ingame icon without any text overlay or cooldown sweep;
+   * when offline / not found / unassigned, shows a clean standby state.
+   */
+  renderMacroSvgMarkup(iconDataUri, status) {
+    if (status === "ready" && iconDataUri) {
+      return [
+        `<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" viewBox="0 0 144 144">`,
+        `<rect x="0" y="0" width="144" height="144" rx="16" ry="16" fill="#111318"/>`,
+        `<image x="0" y="0" width="144" height="144" preserveAspectRatio="xMidYMid slice" href="${iconDataUri}"/>`,
+        `</svg>`
+      ].join("");
+    }
+    const layers = [
+      `<rect x="0" y="0" width="144" height="144" rx="16" ry="16" fill="#121620"/>`
+    ];
+    if (status === "ready") {
+      layers.push(
+        `<rect x="6" y="6" width="132" height="132" rx="12" ry="12" fill="none" stroke="#334155" stroke-width="3"/>`,
+        `<path d="M 46 34 L 98 34 Q 106 34 106 42 L 106 100 Q 106 108 98 108 L 46 108 Q 38 108 38 100 L 38 42 Q 38 34 46 34 Z" fill="none" stroke="#94A3B8" stroke-width="5"/>`,
+        `<line x1="52" y1="56" x2="92" y2="56" stroke="#94A3B8" stroke-width="5" stroke-linecap="round"/>`,
+        `<line x1="52" y1="74" x2="88" y2="74" stroke="#94A3B8" stroke-width="5" stroke-linecap="round"/>`
+      );
+    } else {
+      const border = status === "not_found" ? "#F59E0B" : "#334155";
+      const label = status === "not_found" ? "NOT FOUND" : status === "offline" ? "OFFLINE" : "SELECT";
+      const labelColor = status === "not_found" ? "#FBBF24" : "#94A3B8";
+      layers.push(
+        `<rect x="6" y="6" width="132" height="132" rx="12" ry="12" fill="none" stroke="${border}" stroke-opacity="0.65" stroke-width="3"/>`,
+        `<path d="M 48 30 L 96 30 Q 104 30 104 38 L 104 82 Q 104 90 96 90 L 48 90 Q 40 90 40 82 L 40 38 Q 40 30 48 30 Z" fill="none" stroke="${labelColor}" stroke-width="5"/>`,
+        `<line x1="54" y1="50" x2="90" y2="50" stroke="${labelColor}" stroke-width="5" stroke-linecap="round"/>`,
+        `<line x1="54" y1="68" x2="82" y2="68" stroke="${labelColor}" stroke-width="5" stroke-linecap="round"/>`,
+        `<text x="72" y="118" text-anchor="middle" font-family="Arial Black, sans-serif" font-size="16" font-weight="900" fill="${labelColor}">${label}</text>`
+      );
+    }
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" viewBox="0 0 144 144">${layers.join("")}</svg>`;
+  }
+  renderMacroSvgDataUri(iconFileDataId, status) {
+    const resolvedIcon = status === "ready" && iconFileDataId > 0 ? this.memoryCache.get(iconFileDataId) ?? null : null;
+    const svg = this.renderMacroSvgMarkup(resolvedIcon, status);
+    return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+  }
 };
+
+// src/static-actions.ts
+var HEARTHSTONE_ACTION_ID = 501;
+var STATIC_ACTIONS = Object.freeze([
+  // Raid Target Markers (101..109)
+  { actionId: 101, pluginAction: "group-tools", category: "raid-marker", label: "Star Marker", shortLabel: "STAR", wowTarget: "RAIDTARGET1", accentColor: "#FACC15" },
+  { actionId: 102, pluginAction: "group-tools", category: "raid-marker", label: "Circle Marker", shortLabel: "CIRCLE", wowTarget: "RAIDTARGET2", accentColor: "#FB923C" },
+  { actionId: 103, pluginAction: "group-tools", category: "raid-marker", label: "Diamond Marker", shortLabel: "DIAMOND", wowTarget: "RAIDTARGET3", accentColor: "#C084FC" },
+  { actionId: 104, pluginAction: "group-tools", category: "raid-marker", label: "Triangle Marker", shortLabel: "TRIANGLE", wowTarget: "RAIDTARGET4", accentColor: "#4ADE80" },
+  { actionId: 105, pluginAction: "group-tools", category: "raid-marker", label: "Moon Marker", shortLabel: "MOON", wowTarget: "RAIDTARGET5", accentColor: "#93C5FD" },
+  { actionId: 106, pluginAction: "group-tools", category: "raid-marker", label: "Square Marker", shortLabel: "SQUARE", wowTarget: "RAIDTARGET6", accentColor: "#38BDF8" },
+  { actionId: 107, pluginAction: "group-tools", category: "raid-marker", label: "Cross Marker", shortLabel: "CROSS", wowTarget: "RAIDTARGET7", accentColor: "#F87171" },
+  { actionId: 108, pluginAction: "group-tools", category: "raid-marker", label: "Skull Marker", shortLabel: "SKULL", wowTarget: "RAIDTARGET8", accentColor: "#F8FAFC" },
+  { actionId: 109, pluginAction: "group-tools", category: "raid-marker", label: "Clear Target Marker", shortLabel: "CLEAR", wowTarget: "RAIDTARGETNONE", accentColor: "#94A3B8" },
+  // World Markers (111..119)
+  { actionId: 111, pluginAction: "group-tools", category: "world-marker", label: "World Marker 1 (Blue Square)", shortLabel: "WM 1", wowTarget: "/wm [@cursor] 1", accentColor: "#38BDF8" },
+  { actionId: 112, pluginAction: "group-tools", category: "world-marker", label: "World Marker 2 (Green Triangle)", shortLabel: "WM 2", wowTarget: "/wm [@cursor] 2", accentColor: "#4ADE80" },
+  { actionId: 113, pluginAction: "group-tools", category: "world-marker", label: "World Marker 3 (Purple Diamond)", shortLabel: "WM 3", wowTarget: "/wm [@cursor] 3", accentColor: "#C084FC" },
+  { actionId: 114, pluginAction: "group-tools", category: "world-marker", label: "World Marker 4 (Red Cross)", shortLabel: "WM 4", wowTarget: "/wm [@cursor] 4", accentColor: "#F87171" },
+  { actionId: 115, pluginAction: "group-tools", category: "world-marker", label: "World Marker 5 (Yellow Star)", shortLabel: "WM 5", wowTarget: "/wm [@cursor] 5", accentColor: "#FACC15" },
+  { actionId: 116, pluginAction: "group-tools", category: "world-marker", label: "World Marker 6 (Orange Circle)", shortLabel: "WM 6", wowTarget: "/wm [@cursor] 6", accentColor: "#FB923C" },
+  { actionId: 117, pluginAction: "group-tools", category: "world-marker", label: "World Marker 7 (Silver Moon)", shortLabel: "WM 7", wowTarget: "/wm [@cursor] 7", accentColor: "#93C5FD" },
+  { actionId: 118, pluginAction: "group-tools", category: "world-marker", label: "World Marker 8 (White Skull)", shortLabel: "WM 8", wowTarget: "/wm [@cursor] 8", accentColor: "#F8FAFC" },
+  { actionId: 119, pluginAction: "group-tools", category: "world-marker", label: "Clear All World Markers", shortLabel: "CLR WM", wowTarget: "/cwm all", accentColor: "#94A3B8" },
+  // World Ping System (201..205)
+  { actionId: 201, pluginAction: "group-tools", category: "world-ping", label: "Ping (Default)", shortLabel: "PING", wowTarget: "PING / /ping", accentColor: "#38BDF8" },
+  { actionId: 202, pluginAction: "group-tools", category: "world-ping", label: "Ping: Attack", shortLabel: "ATTACK", wowTarget: "PINGATTACK / /ping attack", accentColor: "#FB923C" },
+  { actionId: 203, pluginAction: "group-tools", category: "world-ping", label: "Ping: Warning", shortLabel: "WARN", wowTarget: "PINGWARNING / /ping warning", accentColor: "#EF4444" },
+  { actionId: 204, pluginAction: "group-tools", category: "world-ping", label: "Ping: On My Way", shortLabel: "ON WAY", wowTarget: "PINGONMYWAY / /ping onmyway", accentColor: "#60A5FA" },
+  { actionId: 205, pluginAction: "group-tools", category: "world-ping", label: "Ping: Assist", shortLabel: "ASSIST", wowTarget: "PINGASSIST / /ping assist", accentColor: "#4ADE80" },
+  // Group Tools (301..302)
+  { actionId: 301, pluginAction: "group-tools", category: "group-tool", label: "Ready Check", shortLabel: "READY", wowTarget: "DoReadyCheck()", accentColor: "#22C55E" },
+  { actionId: 302, pluginAction: "group-tools", category: "group-tool", label: "Pull Countdown (10s)", shortLabel: "PULL 10s", wowTarget: "C_PartyInfo.DoCountdown(10)", accentColor: "#F59E0B" },
+  // Interaction & Emotes (401, 411..422)
+  { actionId: 401, pluginAction: "interaction", category: "interaction", label: "Interact with Target", shortLabel: "INTERACT", wowTarget: "INTERACTTARGET", accentColor: "#FBBF24" },
+  { actionId: 411, pluginAction: "interaction", category: "emote", label: "Emote: Wave", shortLabel: "WAVE", wowTarget: 'DoEmote("WAVE")', accentColor: "#38BDF8" },
+  { actionId: 412, pluginAction: "interaction", category: "emote", label: "Emote: Dance", shortLabel: "DANCE", wowTarget: 'DoEmote("DANCE")', accentColor: "#E879F9" },
+  { actionId: 413, pluginAction: "interaction", category: "emote", label: "Emote: Cheer", shortLabel: "CHEER", wowTarget: 'DoEmote("CHEER")', accentColor: "#FACC15" },
+  { actionId: 414, pluginAction: "interaction", category: "emote", label: "Emote: Laugh", shortLabel: "LAUGH", wowTarget: 'DoEmote("LAUGH")', accentColor: "#FB923C" },
+  { actionId: 415, pluginAction: "interaction", category: "emote", label: "Emote: Thank", shortLabel: "THANK", wowTarget: 'DoEmote("THANK")', accentColor: "#4ADE80" },
+  { actionId: 416, pluginAction: "interaction", category: "emote", label: "Emote: Hello", shortLabel: "HELLO", wowTarget: 'DoEmote("HELLO")', accentColor: "#60A5FA" },
+  { actionId: 417, pluginAction: "interaction", category: "emote", label: "Emote: Bye", shortLabel: "BYE", wowTarget: 'DoEmote("BYE")', accentColor: "#94A3B8" },
+  { actionId: 418, pluginAction: "interaction", category: "emote", label: "Emote: Applaud", shortLabel: "APPLAUD", wowTarget: 'DoEmote("APPLAUD")', accentColor: "#FBBF24" },
+  { actionId: 419, pluginAction: "interaction", category: "emote", label: "Emote: Bow", shortLabel: "BOW", wowTarget: 'DoEmote("BOW")', accentColor: "#A78BFA" },
+  { actionId: 420, pluginAction: "interaction", category: "emote", label: "Emote: Salute", shortLabel: "SALUTE", wowTarget: 'DoEmote("SALUTE")', accentColor: "#F87171" },
+  { actionId: 421, pluginAction: "interaction", category: "emote", label: "Emote: Sit", shortLabel: "SIT", wowTarget: 'DoEmote("SIT")', accentColor: "#2DD4BF" },
+  { actionId: 422, pluginAction: "interaction", category: "emote", label: "Emote: Cry", shortLabel: "CRY", wowTarget: 'DoEmote("CRY")', accentColor: "#38BDF8" },
+  // Hearthstone (501)
+  { actionId: HEARTHSTONE_ACTION_ID, pluginAction: "hearthstone", category: "hearthstone", label: "Hearthstone", shortLabel: "HEARTH", wowTarget: "item:6948", accentColor: "#38BDF8" }
+]);
+var ACTION_BY_ID = new Map(
+  STATIC_ACTIONS.map((def) => [def.actionId, def])
+);
+function getStaticActionById(actionId) {
+  return ACTION_BY_ID.get(actionId);
+}
+function buildMarkerGlyph(actionId, accent) {
+  switch (actionId) {
+    case 101:
+    case 115:
+      return `<polygon points="72,22 83,46 109,49 90,67 95,93 72,80 49,93 54,67 35,49 61,46" fill="${accent}" stroke="#FFFFFF" stroke-width="2.5" stroke-linejoin="round"/>`;
+    case 102:
+    case 116:
+      return `<circle cx="72" cy="58" r="28" fill="none" stroke="${accent}" stroke-width="11"/><circle cx="72" cy="58" r="14" fill="${accent}" fill-opacity="0.35"/>`;
+    case 103:
+    case 113:
+      return `<polygon points="72,22 106,58 72,94 38,58" fill="${accent}" stroke="#FFFFFF" stroke-width="2.5" stroke-linejoin="round"/>`;
+    case 104:
+    case 112:
+      return `<polygon points="72,22 106,88 38,88" fill="${accent}" stroke="#FFFFFF" stroke-width="2.5" stroke-linejoin="round"/>`;
+    case 105:
+    case 117:
+      return `<path d="M 86 24 A 34 34 0 1 0 86 92 A 25 25 0 1 1 86 24 Z" fill="${accent}" stroke="#FFFFFF" stroke-width="2" stroke-linejoin="round"/>`;
+    case 106:
+    case 111:
+      return `<rect x="42" y="28" width="60" height="60" rx="6" fill="${accent}" stroke="#FFFFFF" stroke-width="2.5"/>`;
+    case 107:
+    case 114:
+      return `<path d="M 46 32 L 98 84 M 98 32 L 46 84" stroke="${accent}" stroke-width="14" stroke-linecap="round"/>`;
+    case 108:
+    case 118:
+      return [
+        `<circle cx="72" cy="50" r="26" fill="${accent}" stroke="#CBD5E1" stroke-width="2"/>`,
+        `<rect x="57" y="68" width="30" height="16" rx="4" fill="${accent}"/>`,
+        `<circle cx="62" cy="50" r="6" fill="#0F172A"/>`,
+        `<circle cx="82" cy="50" r="6" fill="#0F172A"/>`,
+        `<line x1="65" y1="74" x2="65" y2="84" stroke="#0F172A" stroke-width="3"/>`,
+        `<line x1="72" y1="74" x2="72" y2="84" stroke="#0F172A" stroke-width="3"/>`,
+        `<line x1="79" y1="74" x2="79" y2="84" stroke="#0F172A" stroke-width="3"/>`
+      ].join("");
+    case 109:
+    case 119:
+      return `<circle cx="72" cy="58" r="28" fill="none" stroke="#EF4444" stroke-width="8"/><line x1="52" y1="38" x2="92" y2="78" stroke="#EF4444" stroke-width="8" stroke-linecap="round"/>`;
+    default:
+      return "";
+  }
+}
+function buildPingOrToolGlyph(def) {
+  const accent = def.accentColor;
+  switch (def.actionId) {
+    case 201:
+      return `<polygon points="72,22 102,56 72,90 42,56" fill="none" stroke="${accent}" stroke-width="8"/><circle cx="72" cy="56" r="10" fill="${accent}"/>`;
+    case 202:
+      return `<path d="M 46 84 L 94 30 M 80 28 L 96 28 L 96 44 M 44 68 L 60 86" stroke="${accent}" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`;
+    case 203:
+      return `<polygon points="72,22 106,86 38,86" fill="${accent}" stroke="#FFFFFF" stroke-width="2.5" stroke-linejoin="round"/><rect x="69" y="42" width="6" height="22" rx="2" fill="#111318"/><circle cx="72" cy="74" r="3.5" fill="#111318"/>`;
+    case 204:
+      return `<path d="M 38 58 L 96 58 M 74 34 L 100 58 L 74 82" fill="none" stroke="${accent}" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>`;
+    case 205:
+      return `<path d="M 46 26 L 98 26 L 98 58 C 98 76 72 90 72 90 C 72 90 46 76 46 58 Z" fill="none" stroke="${accent}" stroke-width="7"/><line x1="72" y1="42" x2="72" y2="70" stroke="${accent}" stroke-width="6" stroke-linecap="round"/><line x1="58" y1="56" x2="86" y2="56" stroke="${accent}" stroke-width="6" stroke-linecap="round"/>`;
+    case 301:
+      return `<circle cx="72" cy="56" r="30" fill="#14532D" stroke="${accent}" stroke-width="6"/><path d="M 54 57 L 67 70 L 92 43" fill="none" stroke="#FFFFFF" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>`;
+    case 302:
+      return `<circle cx="72" cy="58" r="28" fill="none" stroke="${accent}" stroke-width="6"/><path d="M 72 58 L 72 40 M 72 58 L 88 66" fill="none" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round"/><rect x="64" y="20" width="16" height="6" rx="2" fill="${accent}"/>`;
+    case 401:
+      return `<circle cx="62" cy="52" r="22" fill="none" stroke="${accent}" stroke-width="7"/><path d="M 78 68 L 102 90" stroke="${accent}" stroke-width="9" stroke-linecap="round"/><circle cx="62" cy="52" r="7" fill="#FFFFFF"/>`;
+    default:
+      return `<path d="M 38 30 L 106 30 Q 112 30 112 36 L 112 72 Q 112 78 106 78 L 66 78 L 48 92 L 52 78 L 38 78 Q 32 78 32 72 L 32 36 Q 32 30 38 30 Z" fill="#1E293B" stroke="${accent}" stroke-width="5" stroke-linejoin="round"/><circle cx="56" cy="54" r="4.5" fill="${accent}"/><circle cx="72" cy="54" r="4.5" fill="${accent}"/><circle cx="88" cy="54" r="4.5" fill="${accent}"/>`;
+  }
+}
+function renderStaticActionSvgMarkup(actionId, isBound = true) {
+  const def = getStaticActionById(actionId);
+  if (!def) {
+    return [
+      `<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" viewBox="0 0 144 144">`,
+      `<rect x="0" y="0" width="144" height="144" rx="16" ry="16" fill="#111318"/>`,
+      `<text x="72" y="72" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI, Arial, sans-serif" font-size="16" fill="#94A3B8">ACTION #${actionId}</text>`,
+      `</svg>`
+    ].join("");
+  }
+  const accent = def.accentColor;
+  const layers = [
+    `<rect x="0" y="0" width="144" height="144" rx="16" ry="16" fill="#121620"/>`,
+    `<rect x="4" y="4" width="136" height="136" rx="13" ry="13" fill="none" stroke="${accent}" stroke-opacity="0.55" stroke-width="3"/>`
+  ];
+  if (def.category === "world-marker") {
+    layers.push(
+      `<ellipse cx="72" cy="86" rx="40" ry="10" fill="${accent}" fill-opacity="0.22" stroke="${accent}" stroke-opacity="0.6" stroke-width="2"/>`
+    );
+  }
+  if (def.category === "raid-marker" || def.category === "world-marker") {
+    layers.push(buildMarkerGlyph(def.actionId, accent));
+  } else {
+    layers.push(buildPingOrToolGlyph(def));
+  }
+  const fontSize = def.shortLabel.length >= 8 ? 17 : 19;
+  layers.push(
+    `<text x="72" y="122" text-anchor="middle" font-family="Arial Black, sans-serif" font-size="${fontSize}" font-weight="900" fill="#FFFFFF">${def.shortLabel}</text>`
+  );
+  if (!isBound) {
+    layers.push(
+      `<rect x="0" y="0" width="144" height="144" rx="16" ry="16" fill="#000000" fill-opacity="0.35"/>`,
+      `<circle cx="126" cy="18" r="7" fill="#F59E0B" stroke="#111318" stroke-width="2"/>`
+    );
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" viewBox="0 0 144 144">${layers.join("")}</svg>`;
+}
+function renderStaticActionSvgDataUri(actionId, isBound = true) {
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(renderStaticActionSvgMarkup(actionId, isBound))}`;
+}
 
 // src/telemetry-decoder.ts
 var MAX_ACTION_SLOTS = 116;
-var MAX_CANDIDATE_POOL_SIZE = 174;
+var MAX_CANDIDATE_POOL_SIZE = 255;
 var TELEMETRY_STRIP_WIDTH = 234;
+var TELEMETRY_PROTOCOL_VERSION = 2;
+var TELEMETRY_STRIP_WIDTH_V2 = 242;
+var TELEMETRY_ROTATION_SLOTS_PER_FRAME = 4;
+var MAX_PREFIX_MACROS = 20;
+var MACRO_QUESTION_MARK_ICON_ID = 134400;
 var SYNC_HEADER_0 = Object.freeze({ r: 18, g: 52, b: 86 });
 var SYNC_HEADER_1 = Object.freeze({ r: 120, g: 154, b: 188 });
 var SYNC_HEADER_ROW1 = Object.freeze({ r: 188, g: 154, b: 120 });
+var SYNC_END_ROW0 = Object.freeze({ r: 86, g: 52, b: 18 });
+var SYNC_END_ROW1 = Object.freeze({ r: 120, g: 188, b: 154 });
 var STATUS_BITS = Object.freeze({
   HAS_ACTION: 1 << 0,
   // 1
@@ -18966,6 +19276,20 @@ var NUMPAD_DIGITS_10 = Object.freeze([
   { keyName: "NUMPAD8", vkCode: 104, isExtendedKey: false },
   { keyName: "NUMPAD9", vkCode: 105, isExtendedKey: false }
 ]);
+var F_KEYS_12 = Object.freeze([
+  { keyName: "F1", vkCode: 112, isExtendedKey: false },
+  { keyName: "F2", vkCode: 113, isExtendedKey: false },
+  { keyName: "F3", vkCode: 114, isExtendedKey: false },
+  { keyName: "F4", vkCode: 115, isExtendedKey: false },
+  { keyName: "F5", vkCode: 116, isExtendedKey: false },
+  { keyName: "F6", vkCode: 117, isExtendedKey: false },
+  { keyName: "F7", vkCode: 118, isExtendedKey: false },
+  { keyName: "F8", vkCode: 119, isExtendedKey: false },
+  { keyName: "F9", vkCode: 120, isExtendedKey: false },
+  { keyName: "F10", vkCode: 121, isExtendedKey: false },
+  { keyName: "F11", vkCode: 122, isExtendedKey: false },
+  { keyName: "F12", vkCode: 123, isExtendedKey: false }
+]);
 function buildCandidateKeyPool() {
   const pool = [];
   for (const def of BASE_KEYS_41) {
@@ -19048,6 +19372,121 @@ function buildCandidateKeyPool() {
       })
     );
   }
+  for (const def of F_KEYS_12) {
+    const idx = pool.length + 1;
+    pool.push(
+      Object.freeze({
+        poolIndex: idx,
+        slot: idx,
+        keyName: def.keyName,
+        vkCode: def.vkCode,
+        isExtendedKey: def.isExtendedKey,
+        ctrl: false,
+        alt: false,
+        shift: false,
+        wowComboString: def.keyName
+      })
+    );
+  }
+  for (const def of F_KEYS_12) {
+    if (def.keyName === "F10") continue;
+    const idx = pool.length + 1;
+    pool.push(
+      Object.freeze({
+        poolIndex: idx,
+        slot: idx,
+        keyName: def.keyName,
+        vkCode: def.vkCode,
+        isExtendedKey: def.isExtendedKey,
+        ctrl: false,
+        alt: false,
+        shift: true,
+        wowComboString: `SHIFT-${def.keyName}`
+      })
+    );
+  }
+  for (const def of F_KEYS_12) {
+    if (def.keyName === "F4") continue;
+    const idx = pool.length + 1;
+    pool.push(
+      Object.freeze({
+        poolIndex: idx,
+        slot: idx,
+        keyName: def.keyName,
+        vkCode: def.vkCode,
+        isExtendedKey: def.isExtendedKey,
+        ctrl: true,
+        alt: false,
+        shift: false,
+        wowComboString: `CTRL-${def.keyName}`
+      })
+    );
+  }
+  for (const def of F_KEYS_12) {
+    const idx = pool.length + 1;
+    pool.push(
+      Object.freeze({
+        poolIndex: idx,
+        slot: idx,
+        keyName: def.keyName,
+        vkCode: def.vkCode,
+        isExtendedKey: def.isExtendedKey,
+        ctrl: true,
+        alt: false,
+        shift: true,
+        wowComboString: `CTRL-SHIFT-${def.keyName}`
+      })
+    );
+  }
+  for (const def of F_KEYS_12) {
+    const idx = pool.length + 1;
+    pool.push(
+      Object.freeze({
+        poolIndex: idx,
+        slot: idx,
+        keyName: def.keyName,
+        vkCode: def.vkCode,
+        isExtendedKey: def.isExtendedKey,
+        ctrl: false,
+        alt: true,
+        shift: true,
+        wowComboString: `ALT-SHIFT-${def.keyName}`
+      })
+    );
+  }
+  for (const def of F_KEYS_12) {
+    const idx = pool.length + 1;
+    pool.push(
+      Object.freeze({
+        poolIndex: idx,
+        slot: idx,
+        keyName: def.keyName,
+        vkCode: def.vkCode,
+        isExtendedKey: def.isExtendedKey,
+        ctrl: true,
+        alt: true,
+        shift: true,
+        wowComboString: `ALT-CTRL-SHIFT-${def.keyName}`
+      })
+    );
+  }
+  for (let i = 0; i < 11; i++) {
+    const def = BASE_KEYS_41[i];
+    const idx = pool.length + 1;
+    pool.push(
+      Object.freeze({
+        poolIndex: idx,
+        slot: idx,
+        keyName: def.keyName,
+        vkCode: def.vkCode,
+        isExtendedKey: def.isExtendedKey,
+        ctrl: true,
+        alt: true,
+        shift: true,
+        wowComboString: `ALT-CTRL-SHIFT-${def.keyName}`
+      })
+    );
+  }
   return Object.freeze(pool);
 }
 var CANDIDATE_KEY_POOL = buildCandidateKeyPool();
@@ -19102,7 +19541,232 @@ function decodeSlotPixels(slot, pixelA, pixelB) {
     ...flags
   };
 }
-function scanAndDecodeBgraBuffer(bgra, width, height, tolerance = 4) {
+function matchesSyncAt(bgra, pixelByteOffset, expected, tolerance) {
+  return Math.abs(bgra[pixelByteOffset + 2] - expected.r) <= tolerance && Math.abs(bgra[pixelByteOffset + 1] - expected.g) <= tolerance && Math.abs(bgra[pixelByteOffset] - expected.b) <= tolerance;
+}
+function decodeRow1SlotOverlay(bgra, progRowIdx0, slots) {
+  for (let s = 1; s <= MAX_ACTION_SLOTS; s++) {
+    const slotEntry = slots[s - 1];
+    if (!slotEntry.hasAction) {
+      slotEntry.cooldownProgress = 0;
+      continue;
+    }
+    const progOffsetA = progRowIdx0 + (2 + (s - 1) * 2) * 4;
+    const progOffsetB = progOffsetA + 4;
+    slotEntry.stacks = clampByte(bgra[progOffsetB + 1]);
+    if (slotEntry.cooldown <= 0 && !slotEntry.onCooldown) {
+      slotEntry.cooldownProgress = 0;
+      continue;
+    }
+    const pHigh = bgra[progOffsetA + 2];
+    const pLow = bgra[progOffsetA + 1];
+    const durByte = bgra[progOffsetA];
+    const directFloatByte = bgra[progOffsetB + 2];
+    const prog16 = (pHigh << 8 | pLow) / 65535;
+    const prog8 = directFloatByte / 255;
+    const resolvedProgress = prog16 > 0 ? prog16 : prog8;
+    if (resolvedProgress > 0) {
+      slotEntry.cooldownProgress = Math.min(1, Math.max(0, resolvedProgress));
+    }
+    if (durByte > 0) {
+      slotEntry.cooldownTotalDuration = decodeCooldownByte(durByte);
+    }
+  }
+}
+function scanAndDecodeBgraBuffer(bgra, width, height, tolerance = 4, options) {
+  if (width < TELEMETRY_STRIP_WIDTH || height < 1) {
+    return null;
+  }
+  const requiredBytes = width * height * 4;
+  if (bgra.length < requiredBytes) {
+    return null;
+  }
+  if (width >= TELEMETRY_STRIP_WIDTH_V2 && height >= 2) {
+    const maxSearchXV2 = width - TELEMETRY_STRIP_WIDTH_V2;
+    for (let y = 0; y <= height - 2; y++) {
+      const row0Offset = y * width * 4;
+      const row1Offset = (y + 1) * width * 4;
+      for (let x = 0; x <= maxSearchXV2; x++) {
+        const idx0 = row0Offset + x * 4;
+        const r1Idx0 = row1Offset + x * 4;
+        if (!matchesSyncAt(bgra, idx0, SYNC_HEADER_0, tolerance) || !matchesSyncAt(bgra, idx0 + 4, SYNC_HEADER_1, tolerance) || !matchesSyncAt(bgra, r1Idx0, SYNC_HEADER_0, tolerance) || !matchesSyncAt(bgra, r1Idx0 + 4, SYNC_HEADER_ROW1, tolerance) || !matchesSyncAt(bgra, idx0 + 241 * 4, SYNC_END_ROW0, tolerance) || !matchesSyncAt(bgra, r1Idx0 + 241 * 4, SYNC_END_ROW1, tolerance)) {
+          continue;
+        }
+        const metaOff = idx0 + 234 * 4;
+        const protocolVersion = bgra[metaOff + 2];
+        const clientByte = bgra[metaOff + 1];
+        const freeKeybinds = bgra[metaOff];
+        if (protocolVersion !== TELEMETRY_PROTOCOL_VERSION || freeKeybinds > MAX_CANDIDATE_POOL_SIZE) {
+          continue;
+        }
+        let xr0 = 0;
+        let xg0 = 0;
+        let xb0 = 0;
+        let xr1 = 0;
+        let xg1 = 0;
+        let xb1 = 0;
+        for (let px = 2; px <= 239; px++) {
+          const p0 = idx0 + px * 4;
+          const p1 = r1Idx0 + px * 4;
+          xb0 ^= bgra[p0];
+          xg0 ^= bgra[p0 + 1];
+          xr0 ^= bgra[p0 + 2];
+          xb1 ^= bgra[p1];
+          xg1 ^= bgra[p1 + 1];
+          xr1 ^= bgra[p1 + 2];
+        }
+        const chkOff0 = idx0 + 240 * 4;
+        const chkOff1 = r1Idx0 + 240 * 4;
+        if (xr0 !== bgra[chkOff0 + 2] || xg0 !== bgra[chkOff0 + 1] || xb0 !== bgra[chkOff0] || xr1 !== bgra[chkOff1 + 2] || xg1 !== bgra[chkOff1 + 1] || xb1 !== bgra[chkOff1]) {
+          continue;
+        }
+        const slots = new Array(MAX_ACTION_SLOTS);
+        for (let s = 1; s <= MAX_ACTION_SLOTS; s++) {
+          const offsetA = idx0 + (2 + (s - 1) * 2) * 4;
+          const offsetB = offsetA + 4;
+          slots[s - 1] = decodeSlotPixels(
+            s,
+            { r: bgra[offsetA + 2], g: bgra[offsetA + 1], b: bgra[offsetA] },
+            { r: bgra[offsetB + 2], g: bgra[offsetB + 1], b: bgra[offsetB] }
+          );
+        }
+        decodeRow1SlotOverlay(bgra, r1Idx0, slots);
+        const rotInfoOff = idx0 + 235 * 4;
+        const meta = {
+          protocolVersion,
+          clientType: clientByte === 1 ? "retail" : "forever",
+          freeKeybinds,
+          rotationTotalCount: bgra[rotInfoOff + 2],
+          rotationFrameIndex: bgra[rotInfoOff + 1]
+        };
+        const rotationEntries = [];
+        for (let i = 0; i < TELEMETRY_ROTATION_SLOTS_PER_FRAME; i++) {
+          const rOff = idx0 + (236 + i) * 4;
+          const actionId = (bgra[rOff + 2] << 8 | bgra[rOff + 1]) >>> 0;
+          const keyPoolIndex = clampByte(bgra[rOff]);
+          if (actionId > 0 && keyPoolIndex > 0) {
+            rotationEntries.push({ actionId, keyPoolIndex });
+          }
+        }
+        const hsOff0 = r1Idx0 + 234 * 4;
+        const hsOff1 = r1Idx0 + 235 * 4;
+        const hsMask = bgra[hsOff0 + 1];
+        const hasHearthstone = (hsMask & STATUS_BITS.HAS_ACTION) !== 0;
+        const hsProg16 = (bgra[hsOff1 + 2] << 8 | bgra[hsOff1 + 1]) / 65535;
+        const hsProg8 = bgra[hsOff1] / 255;
+        const hsProgress = hsProg16 > 0 ? hsProg16 : hsProg8;
+        const hearthstone = {
+          hasHearthstone,
+          isUsable: hasHearthstone && (hsMask & STATUS_BITS.IS_USABLE) !== 0,
+          onCooldown: hasHearthstone && (hsMask & STATUS_BITS.ON_COOLDOWN) !== 0,
+          cooldown: hasHearthstone ? decodeCooldownByte(bgra[hsOff0 + 2]) : 0,
+          cooldownProgress: hasHearthstone ? Math.min(1, Math.max(0, hsProgress)) : 0,
+          cooldownTotalDuration: hasHearthstone && bgra[hsOff0] > 0 ? decodeCooldownByte(bgra[hsOff0]) : 0
+        };
+        const macroTotalCount = bgra[rotInfoOff];
+        let macroPacket = null;
+        if (macroTotalCount > 0) {
+          const m0Off = r1Idx0 + 236 * 4;
+          const m1Off = r1Idx0 + 237 * 4;
+          const m2Off = r1Idx0 + 238 * 4;
+          const m3Off = r1Idx0 + 239 * 4;
+          const hdr = bgra[m0Off + 2];
+          const part = (hdr & 128) !== 0 ? 1 : 0;
+          const generationParity = (hdr & 64) !== 0 ? 1 : 0;
+          const scope = (hdr & 32) !== 0 ? "character" : "account";
+          const macroSlot = hdr & 31;
+          const mPoolIdx = bgra[m0Off + 1];
+          if (macroSlot >= 1 && macroSlot <= MAX_PREFIX_MACROS && mPoolIdx >= 1 && mPoolIdx <= MAX_CANDIDATE_POOL_SIZE) {
+            if (part === 0) {
+              const suffixByteLen = Math.min(16, bgra[m0Off]);
+              const iconFileDataId = (bgra[m1Off + 2] << 16 | bgra[m1Off + 1] << 8 | bgra[m1Off]) >>> 0;
+              macroPacket = {
+                part: 0,
+                generationParity,
+                macroSlot,
+                scope,
+                keyPoolIndex: mPoolIdx,
+                suffixByteLen,
+                iconFileDataId,
+                chunkBytes: [
+                  bgra[m2Off + 2],
+                  bgra[m2Off + 1],
+                  bgra[m2Off],
+                  bgra[m3Off + 2],
+                  bgra[m3Off + 1],
+                  bgra[m3Off]
+                ]
+              };
+            } else {
+              macroPacket = {
+                part: 1,
+                generationParity,
+                macroSlot,
+                scope,
+                keyPoolIndex: mPoolIdx,
+                chunkBytes: [
+                  bgra[m0Off],
+                  bgra[m1Off + 2],
+                  bgra[m1Off + 1],
+                  bgra[m1Off],
+                  bgra[m2Off + 2],
+                  bgra[m2Off + 1],
+                  bgra[m2Off],
+                  bgra[m3Off + 2],
+                  bgra[m3Off + 1],
+                  bgra[m3Off]
+                ]
+              };
+            }
+          }
+        }
+        return {
+          slots,
+          syncX: x,
+          syncY: y,
+          meta,
+          hearthstone,
+          rotationEntries,
+          macroTotalCount,
+          macroPacket
+        };
+      }
+    }
+  }
+  if (!options?.allowLegacyV1) {
+    return null;
+  }
+  const maxSearchX = width - TELEMETRY_STRIP_WIDTH;
+  for (let y = 0; y < height; y++) {
+    const rowOffset = y * width * 4;
+    for (let x = 0; x <= maxSearchX; x++) {
+      const idx0 = rowOffset + x * 4;
+      if (matchesSyncAt(bgra, idx0, SYNC_HEADER_0, tolerance) && matchesSyncAt(bgra, idx0 + 4, SYNC_HEADER_1, tolerance)) {
+        const slots = new Array(MAX_ACTION_SLOTS);
+        for (let s = 1; s <= MAX_ACTION_SLOTS; s++) {
+          const offsetA = idx0 + (2 + (s - 1) * 2) * 4;
+          const offsetB = offsetA + 4;
+          slots[s - 1] = decodeSlotPixels(
+            s,
+            { r: bgra[offsetA + 2], g: bgra[offsetA + 1], b: bgra[offsetA] },
+            { r: bgra[offsetB + 2], g: bgra[offsetB + 1], b: bgra[offsetB] }
+          );
+        }
+        const maxProgressRowY = Math.min(height - 1, y + 3);
+        for (let progY = y + 1; progY <= maxProgressRowY; progY++) {
+          const progRowIdx0 = (progY * width + x) * 4;
+          if (matchesSyncAt(bgra, progRowIdx0, SYNC_HEADER_0, tolerance) && matchesSyncAt(bgra, progRowIdx0 + 4, SYNC_HEADER_ROW1, tolerance)) {
+            decodeRow1SlotOverlay(bgra, progRowIdx0, slots);
+            break;
+          }
+        }
+        return { slots, syncX: x, syncY: y };
+      }
+    }
+  }
+  return null;
+}
+function detectLegacyV1Header(bgra, width, height, tolerance = 2) {
   if (width < TELEMETRY_STRIP_WIDTH || height < 1) {
     return null;
   }
@@ -19115,79 +19779,708 @@ function scanAndDecodeBgraBuffer(bgra, width, height, tolerance = 4) {
     const rowOffset = y * width * 4;
     for (let x = 0; x <= maxSearchX; x++) {
       const idx0 = rowOffset + x * 4;
-      const b0 = bgra[idx0];
-      const g0 = bgra[idx0 + 1];
-      const r0 = bgra[idx0 + 2];
-      if (Math.abs(r0 - SYNC_HEADER_0.r) <= tolerance && Math.abs(g0 - SYNC_HEADER_0.g) <= tolerance && Math.abs(b0 - SYNC_HEADER_0.b) <= tolerance) {
-        const idx1 = idx0 + 4;
-        const b1 = bgra[idx1];
-        const g1 = bgra[idx1 + 1];
-        const r1 = bgra[idx1 + 2];
-        if (Math.abs(r1 - SYNC_HEADER_1.r) <= tolerance && Math.abs(g1 - SYNC_HEADER_1.g) <= tolerance && Math.abs(b1 - SYNC_HEADER_1.b) <= tolerance) {
-          const slots = new Array(MAX_ACTION_SLOTS);
-          for (let s = 1; s <= MAX_ACTION_SLOTS; s++) {
-            const offsetA = idx0 + (2 + (s - 1) * 2) * 4;
-            const offsetB = offsetA + 4;
-            const pixelA = {
-              r: bgra[offsetA + 2],
-              g: bgra[offsetA + 1],
-              b: bgra[offsetA]
-            };
-            const pixelB = {
-              r: bgra[offsetB + 2],
-              g: bgra[offsetB + 1],
-              b: bgra[offsetB]
-            };
-            slots[s - 1] = decodeSlotPixels(s, pixelA, pixelB);
-          }
-          const maxProgressRowY = Math.min(height - 1, y + 3);
-          for (let progY = y + 1; progY <= maxProgressRowY; progY++) {
-            const progRowIdx0 = (progY * width + x) * 4;
-            const pr0 = bgra[progRowIdx0 + 2];
-            const pg0 = bgra[progRowIdx0 + 1];
-            const pb0 = bgra[progRowIdx0];
-            const progRowIdx1 = progRowIdx0 + 4;
-            const pr1 = bgra[progRowIdx1 + 2];
-            const pg1 = bgra[progRowIdx1 + 1];
-            const pb1 = bgra[progRowIdx1];
-            if (Math.abs(pr0 - SYNC_HEADER_0.r) <= tolerance && Math.abs(pg0 - SYNC_HEADER_0.g) <= tolerance && Math.abs(pb0 - SYNC_HEADER_0.b) <= tolerance && Math.abs(pr1 - SYNC_HEADER_ROW1.r) <= tolerance && Math.abs(pg1 - SYNC_HEADER_ROW1.g) <= tolerance && Math.abs(pb1 - SYNC_HEADER_ROW1.b) <= tolerance) {
-              for (let s = 1; s <= MAX_ACTION_SLOTS; s++) {
-                const slotEntry = slots[s - 1];
-                if (!slotEntry.hasAction) {
-                  slotEntry.cooldownProgress = 0;
-                  continue;
-                }
-                const progOffsetA = progRowIdx0 + (2 + (s - 1) * 2) * 4;
-                const progOffsetB = progOffsetA + 4;
-                slotEntry.stacks = clampByte(bgra[progOffsetB + 1]);
-                if (slotEntry.cooldown <= 0 && !slotEntry.onCooldown) {
-                  slotEntry.cooldownProgress = 0;
-                  continue;
-                }
-                const pHigh = bgra[progOffsetA + 2];
-                const pLow = bgra[progOffsetA + 1];
-                const durByte = bgra[progOffsetA];
-                const directFloatByte = bgra[progOffsetB + 2];
-                const prog16 = (pHigh << 8 | pLow) / 65535;
-                const prog8 = directFloatByte / 255;
-                const resolvedProgress = prog16 > 0 ? prog16 : prog8;
-                if (resolvedProgress > 0) {
-                  slotEntry.cooldownProgress = Math.min(1, Math.max(0, resolvedProgress));
-                }
-                if (durByte > 0) {
-                  slotEntry.cooldownTotalDuration = decodeCooldownByte(durByte);
-                }
-              }
-              break;
-            }
-          }
-          return { slots, syncX: x, syncY: y };
+      if (!matchesSyncAt(bgra, idx0, SYNC_HEADER_0, tolerance) || !matchesSyncAt(bgra, idx0 + 4, SYNC_HEADER_1, tolerance)) {
+        continue;
+      }
+      if (x + TELEMETRY_STRIP_WIDTH_V2 <= width) {
+        if (matchesSyncAt(bgra, idx0 + 241 * 4, SYNC_END_ROW0, 8)) {
+          continue;
         }
+        if (y + 1 < height) {
+          const r1End = ((y + 1) * width + x + 241) * 4;
+          if (matchesSyncAt(bgra, r1End, SYNC_END_ROW1, 8)) {
+            continue;
+          }
+        }
+      }
+      let hasRow1Sync = false;
+      const maxProgressRowY = Math.min(height - 1, y + 3);
+      for (let progY = y + 1; progY <= maxProgressRowY; progY++) {
+        const progRowIdx0 = (progY * width + x) * 4;
+        if (matchesSyncAt(bgra, progRowIdx0, SYNC_HEADER_0, tolerance) && matchesSyncAt(bgra, progRowIdx0 + 4, SYNC_HEADER_ROW1, tolerance)) {
+          hasRow1Sync = true;
+          break;
+        }
+      }
+      if (hasRow1Sync) {
+        return { syncX: x, syncY: y };
+      }
+      const seenPoolBytes = /* @__PURE__ */ new Set();
+      let plausiblePools = true;
+      for (let s = 1; s <= 4; s++) {
+        const slotBOff = idx0 + (2 + (s - 1) * 2 + 1) * 4;
+        const poolByte = bgra[slotBOff];
+        if (poolByte < 1 || poolByte > MAX_CANDIDATE_POOL_SIZE || seenPoolBytes.has(poolByte)) {
+          plausiblePools = false;
+          break;
+        }
+        seenPoolBytes.add(poolByte);
+      }
+      if (plausiblePools) {
+        return { syncX: x, syncY: y };
       }
     }
   }
   return null;
 }
+function scanBgraBufferWithStatus(bgra, width, height, tolerance = 4) {
+  const v2Frame = scanAndDecodeBgraBuffer(bgra, width, height, tolerance);
+  if (v2Frame) {
+    return {
+      status: "v2",
+      frame: v2Frame,
+      legacyV1Detected: false
+    };
+  }
+  const legacy = detectLegacyV1Header(bgra, width, height, Math.min(2, tolerance));
+  if (legacy) {
+    return {
+      status: "legacy_v1",
+      frame: null,
+      legacyV1Detected: true,
+      legacySyncX: legacy.syncX,
+      legacySyncY: legacy.syncY
+    };
+  }
+  return {
+    status: "none",
+    frame: null,
+    legacyV1Detected: false
+  };
+}
+
+// src/actions/base-static-action.ts
+var BaseStaticAction = class extends SingletonAction {
+  manager;
+  defaultActionId;
+  pluginAction;
+  listenerKey;
+  actionSettings = /* @__PURE__ */ new Map();
+  lastRenderSignatures = /* @__PURE__ */ new Map();
+  lastPiSignature = "";
+  constructor(manager, pluginAction, defaultActionId) {
+    super();
+    this.manager = manager;
+    this.pluginAction = pluginAction;
+    this.defaultActionId = defaultActionId;
+    this.listenerKey = `static:${pluginAction}`;
+  }
+  parseActionId(settings2) {
+    const raw = settings2?.actionId;
+    const parsed = typeof raw === "number" ? raw : Number.parseInt(String(raw ?? this.defaultActionId), 10);
+    const def = getStaticActionById(parsed);
+    if (!def || def.pluginAction !== this.pluginAction) {
+      return this.defaultActionId;
+    }
+    return parsed;
+  }
+  async onWillAppear(ev) {
+    const actionId = this.parseActionId(ev.payload.settings);
+    this.actionSettings.set(ev.action.id, actionId);
+    this.lastRenderSignatures.delete(ev.action.id);
+    if (ev.payload.settings?.actionId === void 0) {
+      await ev.action.setSettings({ actionId });
+    }
+    this.manager.subscribe(
+      this.listenerKey,
+      (snapshot) => this.onTelemetrySnapshot(snapshot)
+    );
+    await this.renderActionItem(ev.action, actionId, this.manager.getSnapshot());
+  }
+  onWillDisappear(ev) {
+    this.actionSettings.delete(ev.action.id);
+    this.lastRenderSignatures.delete(ev.action.id);
+    if (this.actionSettings.size === 0) {
+      this.manager.unsubscribe(this.listenerKey);
+    }
+  }
+  async onDidReceiveSettings(ev) {
+    const actionId = this.parseActionId(ev.payload.settings);
+    this.actionSettings.set(ev.action.id, actionId);
+    this.lastRenderSignatures.delete(ev.action.id);
+    await this.renderActionItem(ev.action, actionId, this.manager.getSnapshot());
+    await this.pushStateToPropertyInspector(true, actionId);
+  }
+  async onPropertyInspectorDidAppear(ev) {
+    this.manager.subscribe(
+      this.listenerKey,
+      (snapshot) => this.onTelemetrySnapshot(snapshot)
+    );
+    const actionId = this.actionSettings.get(ev.action.id) ?? this.defaultActionId;
+    await this.pushStateToPropertyInspector(true, actionId);
+  }
+  async onSendToPlugin(ev) {
+    const requestedId = ev.payload && typeof ev.payload.actionId === "number" ? this.parseActionId({ actionId: ev.payload.actionId }) : this.actionSettings.get(ev.action.id) ?? this.defaultActionId;
+    await this.pushStateToPropertyInspector(true, requestedId);
+  }
+  async onKeyDown(ev) {
+    const actionId = this.parseActionId(ev.payload.settings);
+    this.actionSettings.set(ev.action.id, actionId);
+    try {
+      await this.manager.triggerStaticAction(actionId);
+    } catch (err) {
+      plugin_default.logger.error(
+        `Failed to trigger static action ${actionId}:`,
+        err
+      );
+    }
+  }
+  async onTelemetrySnapshot(snapshot) {
+    await this.pushStateToPropertyInspector(false, void 0, snapshot);
+    for (const actionItem of this.actions) {
+      const actionId = this.actionSettings.get(actionItem.id) ?? this.defaultActionId;
+      await this.renderActionItem(actionItem, actionId, snapshot);
+    }
+  }
+  async renderActionItem(actionItem, actionId, snapshot) {
+    if (snapshot.legacyV1Detected) {
+      const warnSig = "legacy-v1-warning";
+      if (this.lastRenderSignatures.get(actionItem.id) === warnSig) {
+        return;
+      }
+      this.lastRenderSignatures.set(actionItem.id, warnSig);
+      await actionItem.setImage(
+        this.manager.renderer.renderOutdatedAddonWarningSvgDataUri()
+      );
+      await actionItem.setTitle("");
+      return;
+    }
+    const poolIndex = snapshot.staticPoolByActionId[String(actionId)];
+    const isBound = Boolean(poolIndex && poolIndex >= 1);
+    const sig = `static:${actionId}:${isBound ? 1 : 0}`;
+    if (this.lastRenderSignatures.get(actionItem.id) === sig) {
+      return;
+    }
+    this.lastRenderSignatures.set(actionItem.id, sig);
+    await actionItem.setImage(renderStaticActionSvgDataUri(actionId, isBound));
+    await actionItem.setTitle("");
+  }
+  async pushStateToPropertyInspector(force = false, explicitActionId, snapshotOverride) {
+    const currentPiAction = plugin_default.ui.action;
+    if (currentPiAction && this.manifestId && currentPiAction.manifestId !== this.manifestId) {
+      return;
+    }
+    if (!currentPiAction && !force) {
+      return;
+    }
+    const snapshot = snapshotOverride ?? this.manager.getSnapshot();
+    const activeActionId = explicitActionId ?? (currentPiAction ? this.actionSettings.get(currentPiAction.id) ?? this.defaultActionId : this.defaultActionId);
+    const staticPoolByActionId = {};
+    const staticComboByActionId = {};
+    let mapSig = "";
+    for (const [idStr, pIdx] of Object.entries(snapshot.staticPoolByActionId)) {
+      if (pIdx >= 1 && pIdx <= MAX_CANDIDATE_POOL_SIZE) {
+        staticPoolByActionId[idStr] = pIdx;
+        staticComboByActionId[idStr] = getCandidateKeyByPoolIndex(pIdx).wowComboString;
+        mapSig += `${idStr}:${pIdx},`;
+      }
+    }
+    const activePoolIdx = staticPoolByActionId[String(activeActionId)] ?? null;
+    const activeKeyCombo = activePoolIdx ? getCandidateKeyByPoolIndex(activePoolIdx).wowComboString : null;
+    const hs = snapshot.hearthstone;
+    const nextPiSig = `${snapshot.telemetryActive ? 1 : 0}|${snapshot.legacyV1Detected ? 1 : 0}|${snapshot.freeKeybinds ?? -1}|${snapshot.clientType ?? ""}|${snapshot.protocolVersion ?? 0}|${activeActionId}|${activePoolIdx ?? 0}|${hs ? `${hs.hasHearthstone ? 1 : 0}:${hs.cooldown}` : "none"}|${mapSig}`;
+    if (!force && nextPiSig === this.lastPiSignature) {
+      return;
+    }
+    this.lastPiSignature = nextPiSig;
+    try {
+      await plugin_default.ui.sendToPropertyInspector({
+        event: "staticActionState",
+        telemetryActive: snapshot.telemetryActive,
+        legacyV1Detected: snapshot.legacyV1Detected,
+        protocolVersion: snapshot.protocolVersion,
+        clientType: snapshot.clientType,
+        freeKeybinds: snapshot.freeKeybinds,
+        actionId: activeActionId,
+        keyPoolIndex: activePoolIdx,
+        activeKeyCombo,
+        staticPoolByActionId,
+        staticComboByActionId,
+        hearthstone: hs ? {
+          hasHearthstone: hs.hasHearthstone,
+          isUsable: hs.isUsable,
+          onCooldown: hs.onCooldown,
+          cooldown: hs.cooldown,
+          cooldownTotalDuration: hs.cooldownTotalDuration,
+          iconFileDataId: HEARTHSTONE_ICON_FILEDATA_ID
+        } : null
+      });
+    } catch {
+    }
+  }
+};
+
+// src/actions/group-tools-action.ts
+var _WoWGroupToolsAction_decorators, _init, _a;
+_WoWGroupToolsAction_decorators = [action({ UUID: "com.behmen.wowdeck.group-tools" })];
+var WoWGroupToolsAction = class extends (_a = BaseStaticAction) {
+  constructor(manager) {
+    super(manager, "group-tools", 101);
+  }
+};
+_init = __decoratorStart(_a);
+WoWGroupToolsAction = __decorateElement(_init, 0, "WoWGroupToolsAction", _WoWGroupToolsAction_decorators, WoWGroupToolsAction);
+__runInitializers(_init, 1, WoWGroupToolsAction);
+
+// src/actions/hearthstone-action.ts
+var _WoWHearthstoneAction_decorators, _init2, _a2;
+_WoWHearthstoneAction_decorators = [action({ UUID: "com.behmen.wowdeck.hearthstone" })];
+var WoWHearthstoneAction = class extends (_a2 = BaseStaticAction) {
+  iconResolveTriggered = false;
+  constructor(manager) {
+    super(manager, "hearthstone", HEARTHSTONE_ACTION_ID);
+  }
+  async renderActionItem(actionItem, _actionId, snapshot) {
+    if (snapshot.legacyV1Detected) {
+      const warnSig = "legacy-v1-warning";
+      if (this.lastRenderSignatures.get(actionItem.id) === warnSig) {
+        return;
+      }
+      this.lastRenderSignatures.set(actionItem.id, warnSig);
+      await actionItem.setImage(
+        this.manager.renderer.renderOutdatedAddonWarningSvgDataUri()
+      );
+      await actionItem.setTitle("");
+      return;
+    }
+    if (!this.iconResolveTriggered && this.manager.renderer.canAttemptResolve(HEARTHSTONE_ICON_FILEDATA_ID)) {
+      this.iconResolveTriggered = true;
+      void this.manager.renderer.resolveIconDataUri(HEARTHSTONE_ICON_FILEDATA_ID).then((uri) => {
+        if (uri) {
+          this.lastRenderSignatures.delete(actionItem.id);
+        }
+      });
+    }
+    const poolIndex = snapshot.staticPoolByActionId[String(HEARTHSTONE_ACTION_ID)];
+    const isBound = Boolean(poolIndex && poolIndex >= 1);
+    const sig = this.manager.renderer.computeHearthstoneRenderSignature(
+      snapshot.hearthstone,
+      isBound
+    );
+    if (this.lastRenderSignatures.get(actionItem.id) === sig) {
+      return;
+    }
+    this.lastRenderSignatures.set(actionItem.id, sig);
+    await actionItem.setImage(
+      this.manager.renderer.renderHearthstoneSvgDataUri(
+        snapshot.hearthstone,
+        isBound
+      )
+    );
+    await actionItem.setTitle("");
+  }
+};
+_init2 = __decoratorStart(_a2);
+WoWHearthstoneAction = __decorateElement(_init2, 0, "WoWHearthstoneAction", _WoWHearthstoneAction_decorators, WoWHearthstoneAction);
+__runInitializers(_init2, 1, WoWHearthstoneAction);
+
+// src/actions/interaction-action.ts
+var _WoWInteractionAction_decorators, _init3, _a3;
+_WoWInteractionAction_decorators = [action({ UUID: "com.behmen.wowdeck.interaction" })];
+var WoWInteractionAction = class extends (_a3 = BaseStaticAction) {
+  constructor(manager) {
+    super(manager, "interaction", 401);
+  }
+};
+_init3 = __decoratorStart(_a3);
+WoWInteractionAction = __decorateElement(_init3, 0, "WoWInteractionAction", _WoWInteractionAction_decorators, WoWInteractionAction);
+__runInitializers(_init3, 1, WoWInteractionAction);
+
+// src/actions/macro-action.ts
+var _WoWMacroAction_decorators, _init4, _a4;
+_WoWMacroAction_decorators = [action({ UUID: "com.behmen.wowdeck.macro" })];
+var WoWMacroAction = class extends (_a4 = SingletonAction) {
+  manager;
+  listenerKey = "macro-action";
+  selectedMacroByActionId = /* @__PURE__ */ new Map();
+  lastRenderSignatures = /* @__PURE__ */ new Map();
+  pendingIconResolves = /* @__PURE__ */ new Set();
+  lastPiSignature = "";
+  constructor(manager) {
+    super();
+    this.manager = manager;
+  }
+  normalizeMacroName(settings2) {
+    return typeof settings2?.macroName === "string" ? settings2.macroName.trim() : "";
+  }
+  async onWillAppear(ev) {
+    const macroName = this.normalizeMacroName(ev.payload.settings);
+    this.selectedMacroByActionId.set(ev.action.id, macroName);
+    this.lastRenderSignatures.delete(ev.action.id);
+    this.manager.subscribe(
+      this.listenerKey,
+      (snapshot) => this.onTelemetrySnapshot(snapshot)
+    );
+    await this.renderActionItem(ev.action, macroName, this.manager.getSnapshot());
+  }
+  onWillDisappear(ev) {
+    this.selectedMacroByActionId.delete(ev.action.id);
+    this.lastRenderSignatures.delete(ev.action.id);
+    if (this.selectedMacroByActionId.size === 0) {
+      this.manager.unsubscribe(this.listenerKey);
+    }
+  }
+  async onDidReceiveSettings(ev) {
+    const macroName = this.normalizeMacroName(ev.payload.settings);
+    this.selectedMacroByActionId.set(ev.action.id, macroName);
+    this.lastRenderSignatures.delete(ev.action.id);
+    await this.renderActionItem(ev.action, macroName, this.manager.getSnapshot());
+    await this.pushStateToPropertyInspector(true, macroName);
+  }
+  async onPropertyInspectorDidAppear(ev) {
+    this.manager.subscribe(
+      this.listenerKey,
+      (snapshot) => this.onTelemetrySnapshot(snapshot)
+    );
+    const macroName = this.selectedMacroByActionId.get(ev.action.id) ?? "";
+    await this.pushStateToPropertyInspector(true, macroName);
+  }
+  async onSendToPlugin(ev) {
+    const payload = ev.payload;
+    const requestedName = payload && typeof payload.macroName === "string" ? payload.macroName.trim() : this.selectedMacroByActionId.get(ev.action.id) ?? "";
+    await this.pushStateToPropertyInspector(true, requestedName);
+  }
+  async onKeyDown(ev) {
+    const macroName = this.normalizeMacroName(ev.payload.settings) || (this.selectedMacroByActionId.get(ev.action.id) ?? "");
+    this.selectedMacroByActionId.set(ev.action.id, macroName);
+    if (!macroName) {
+      return;
+    }
+    try {
+      await this.manager.triggerMacroByName(macroName);
+    } catch (err) {
+      plugin_default.logger.error(
+        `Failed to trigger WoW macro "${macroName}":`,
+        err
+      );
+    }
+  }
+  async onTelemetrySnapshot(snapshot) {
+    await this.pushStateToPropertyInspector(false, void 0, snapshot);
+    for (const actionItem of this.actions) {
+      const macroName = this.selectedMacroByActionId.get(actionItem.id) ?? "";
+      await this.renderActionItem(actionItem, macroName, snapshot);
+    }
+  }
+  triggerIconResolve(fileDataId) {
+    if (fileDataId <= 0 || this.pendingIconResolves.has(fileDataId) || !this.manager.renderer.canAttemptResolve(fileDataId)) {
+      return;
+    }
+    this.pendingIconResolves.add(fileDataId);
+    void this.manager.renderer.resolveIconDataUri(fileDataId).then(async (uri) => {
+      if (!uri) {
+        return;
+      }
+      const snapshot = this.manager.getSnapshot();
+      for (const actionItem of this.actions) {
+        this.lastRenderSignatures.delete(actionItem.id);
+        const macroName = this.selectedMacroByActionId.get(actionItem.id) ?? "";
+        await this.renderActionItem(actionItem, macroName, snapshot);
+      }
+    }).finally(() => {
+      this.pendingIconResolves.delete(fileDataId);
+    });
+  }
+  async renderActionItem(actionItem, macroName, snapshot) {
+    if (snapshot.legacyV1Detected) {
+      const warnSig = "legacy-v1-warning";
+      if (this.lastRenderSignatures.get(actionItem.id) === warnSig) {
+        return;
+      }
+      this.lastRenderSignatures.set(actionItem.id, warnSig);
+      await actionItem.setImage(
+        this.manager.renderer.renderOutdatedAddonWarningSvgDataUri()
+      );
+      return;
+    }
+    let status;
+    let iconFileDataId = 0;
+    if (!macroName) {
+      status = "unassigned";
+    } else if (!snapshot.telemetryActive) {
+      status = "offline";
+    } else {
+      const found = snapshot.macros.find((m) => m.name === macroName);
+      if (found) {
+        status = "ready";
+        iconFileDataId = found.iconFileDataId > 0 ? found.iconFileDataId : MACRO_QUESTION_MARK_ICON_ID;
+        this.triggerIconResolve(iconFileDataId);
+      } else {
+        status = "not_found";
+      }
+    }
+    const sig = this.manager.renderer.computeMacroRenderSignature(
+      iconFileDataId,
+      status
+    );
+    if (this.lastRenderSignatures.get(actionItem.id) === sig) {
+      return;
+    }
+    this.lastRenderSignatures.set(actionItem.id, sig);
+    await actionItem.setImage(
+      this.manager.renderer.renderMacroSvgDataUri(iconFileDataId, status)
+    );
+  }
+  async pushStateToPropertyInspector(force = false, explicitMacroName, snapshotOverride) {
+    const currentPiAction = plugin_default.ui.action;
+    if (currentPiAction && this.manifestId && currentPiAction.manifestId !== this.manifestId) {
+      return;
+    }
+    if (!currentPiAction && !force) {
+      return;
+    }
+    const snapshot = snapshotOverride ?? this.manager.getSnapshot();
+    const selectedMacroName = explicitMacroName ?? (currentPiAction ? this.selectedMacroByActionId.get(currentPiAction.id) ?? "" : "");
+    const macrosPayload = snapshot.macros.map((m) => ({
+      macroSlot: m.macroSlot,
+      name: m.name,
+      scope: m.scope,
+      iconFileDataId: m.iconFileDataId,
+      keyPoolIndex: m.keyPoolIndex,
+      keyCombo: m.keyPoolIndex > 0 ? getCandidateKeyByPoolIndex(m.keyPoolIndex).wowComboString : null
+    }));
+    const macroSig = macrosPayload.map(
+      (m) => `${m.macroSlot}:${m.scope}:${m.name}:${m.iconFileDataId}:${m.keyPoolIndex}`
+    ).join(",");
+    const nextPiSig = `${snapshot.telemetryActive ? 1 : 0}|${snapshot.legacyV1Detected ? 1 : 0}|${snapshot.freeKeybinds ?? -1}|${selectedMacroName}|${macroSig}`;
+    if (!force && nextPiSig === this.lastPiSignature) {
+      return;
+    }
+    this.lastPiSignature = nextPiSig;
+    try {
+      await plugin_default.ui.sendToPropertyInspector({
+        event: "macroActionState",
+        telemetryActive: snapshot.telemetryActive,
+        legacyV1Detected: snapshot.legacyV1Detected,
+        protocolVersion: snapshot.protocolVersion,
+        clientType: snapshot.clientType,
+        freeKeybinds: snapshot.freeKeybinds,
+        selectedMacroName,
+        macros: macrosPayload
+      });
+    } catch {
+    }
+  }
+};
+_init4 = __decoratorStart(_a4);
+WoWMacroAction = __decorateElement(_init4, 0, "WoWMacroAction", _WoWMacroAction_decorators, WoWMacroAction);
+__runInitializers(_init4, 1, WoWMacroAction);
+
+// src/actions/slot-action.ts
+var _WoWSlotAction_decorators, _init5, _a5;
+_WoWSlotAction_decorators = [action({ UUID: "com.behmen.wowdeck.slot" })];
+var WoWSlotAction = class extends (_a5 = SingletonAction) {
+  manager;
+  actionSettings = /* @__PURE__ */ new Map();
+  lastRenderSignatures = /* @__PURE__ */ new Map();
+  lastPiSignature = "";
+  constructor(manager) {
+    super();
+    this.manager = manager;
+  }
+  parseSlot(settings2) {
+    const raw = settings2?.slot;
+    const parsed = typeof raw === "number" ? raw : Number.parseInt(String(raw ?? "1"), 10);
+    if (Number.isNaN(parsed) || parsed < 1) return 1;
+    if (parsed > MAX_ACTION_SLOTS) return MAX_ACTION_SLOTS;
+    return parsed;
+  }
+  async onWillAppear(ev) {
+    const slot = this.parseSlot(ev.payload.settings);
+    this.actionSettings.set(ev.action.id, slot);
+    this.lastRenderSignatures.delete(ev.action.id);
+    if (ev.payload.settings?.slot === void 0) {
+      await ev.action.setSettings({ slot: 1 });
+    }
+    this.manager.subscribe(
+      "slot-action",
+      (snapshot) => this.onTelemetrySnapshot(snapshot)
+    );
+    await this.renderStandbyIfNeeded(
+      ev.action.id,
+      slot,
+      this.manager.getSnapshot()
+    );
+  }
+  onWillDisappear(ev) {
+    this.actionSettings.delete(ev.action.id);
+    this.lastRenderSignatures.delete(ev.action.id);
+    if (this.actionSettings.size === 0) {
+      this.manager.unsubscribe("slot-action");
+    }
+  }
+  async onDidReceiveSettings(ev) {
+    const slot = this.parseSlot(ev.payload.settings);
+    this.actionSettings.set(ev.action.id, slot);
+    this.lastRenderSignatures.delete(ev.action.id);
+    await this.onTelemetrySnapshot(this.manager.getSnapshot());
+    await this.pushLiveBindingsToPropertyInspector(true, slot);
+  }
+  async onPropertyInspectorDidAppear(ev) {
+    this.manager.subscribe(
+      "slot-action",
+      (snapshot) => this.onTelemetrySnapshot(snapshot)
+    );
+    const activeSlot = this.actionSettings.get(ev.action.id) ?? 1;
+    await this.pushLiveBindingsToPropertyInspector(true, activeSlot);
+  }
+  async onSendToPlugin(ev) {
+    const requestedSlot = ev.payload && typeof ev.payload.slot === "number" ? this.parseSlot({ slot: ev.payload.slot }) : this.actionSettings.get(ev.action.id) ?? 1;
+    await this.pushLiveBindingsToPropertyInspector(true, requestedSlot);
+  }
+  async onKeyDown(ev) {
+    const slot = this.parseSlot(ev.payload.settings);
+    this.actionSettings.set(ev.action.id, slot);
+    try {
+      await this.manager.triggerSlot(slot);
+    } catch (err) {
+      plugin_default.logger.error(`Failed to trigger slot ${slot}:`, err);
+    }
+  }
+  async pushLiveBindingsToPropertyInspector(force = false, explicitSlot, snapshotOverride) {
+    const currentPiAction = plugin_default.ui.action;
+    if (currentPiAction && this.manifestId && currentPiAction.manifestId !== this.manifestId) {
+      return;
+    }
+    if (!currentPiAction && !force) {
+      return;
+    }
+    const snapshot = snapshotOverride ?? this.manager.getSnapshot();
+    const activeSlot = explicitSlot ?? (currentPiAction ? this.actionSettings.get(currentPiAction.id) ?? 1 : 1);
+    const poolBySlot = {};
+    const comboBySlot = {};
+    let mapSig = "";
+    for (let s = 1; s <= MAX_ACTION_SLOTS; s++) {
+      const pIdx = snapshot.slotKeyPoolMap.get(s);
+      if (pIdx && pIdx >= 1 && pIdx <= MAX_CANDIDATE_POOL_SIZE) {
+        poolBySlot[String(s)] = pIdx;
+        comboBySlot[String(s)] = getCandidateKeyByPoolIndex(pIdx).wowComboString;
+        mapSig += `${s}:${pIdx},`;
+      }
+    }
+    const activePoolIdx = snapshot.slotKeyPoolMap.get(activeSlot) ?? null;
+    const activeKeyCombo = activePoolIdx ? getCandidateKeyByPoolIndex(activePoolIdx).wowComboString : null;
+    const nextPiSig = `${snapshot.telemetryActive ? 1 : 0}|${snapshot.legacyV1Detected ? 1 : 0}|${snapshot.freeKeybinds ?? -1}|${snapshot.clientType ?? ""}|${snapshot.protocolVersion ?? 0}|${activeSlot}|${activePoolIdx ?? 0}|${mapSig}`;
+    if (!force && nextPiSig === this.lastPiSignature) {
+      return;
+    }
+    this.lastPiSignature = nextPiSig;
+    try {
+      await plugin_default.ui.sendToPropertyInspector({
+        event: "activeKeyBinding",
+        telemetryActive: snapshot.telemetryActive,
+        legacyV1Detected: snapshot.legacyV1Detected,
+        protocolVersion: snapshot.protocolVersion,
+        clientType: snapshot.clientType,
+        freeKeybinds: snapshot.freeKeybinds,
+        slot: activeSlot,
+        keyPoolIndex: activePoolIdx,
+        activeKeyCombo,
+        poolBySlot,
+        comboBySlot
+      });
+    } catch {
+    }
+  }
+  async onTelemetrySnapshot(snapshot) {
+    if (this.actionSettings.size === 0) {
+      return;
+    }
+    await this.pushLiveBindingsToPropertyInspector(false, void 0, snapshot);
+    for (const actionItem of this.actions) {
+      const slotNumber = this.actionSettings.get(actionItem.id) ?? 1;
+      if (snapshot.legacyV1Detected) {
+        const warnSig = "legacy-v1-warning";
+        if (this.lastRenderSignatures.get(actionItem.id) !== warnSig) {
+          this.lastRenderSignatures.set(actionItem.id, warnSig);
+          await actionItem.setImage(
+            this.manager.renderer.renderOutdatedAddonWarningSvgDataUri()
+          );
+          await actionItem.setTitle("");
+        }
+        continue;
+      }
+      if (!snapshot.slots) {
+        await this.renderStandbyIfNeeded(actionItem.id, slotNumber, snapshot);
+        continue;
+      }
+      const slotState = snapshot.slots[slotNumber - 1];
+      if (!slotState) {
+        continue;
+      }
+      if (slotState.hasAction && slotState.fileDataId > 0 && this.manager.renderer.canAttemptResolve(slotState.fileDataId)) {
+        void this.manager.renderer.resolveIconDataUri(slotState.fileDataId).then((uri) => {
+          if (uri) {
+            this.lastRenderSignatures.delete(actionItem.id);
+          }
+        });
+      }
+      const sig = this.manager.renderer.computeRenderSignature(slotState);
+      if (this.lastRenderSignatures.get(actionItem.id) === sig) {
+        continue;
+      }
+      this.lastRenderSignatures.set(actionItem.id, sig);
+      const dataUri = this.manager.renderer.renderSlotSvgDataUri(slotState);
+      await actionItem.setImage(dataUri);
+      await actionItem.setTitle("");
+    }
+  }
+  async renderStandbyIfNeeded(actionId, slot, snapshot) {
+    if (snapshot.legacyV1Detected) {
+      const warnSig = "legacy-v1-warning";
+      if (this.lastRenderSignatures.get(actionId) === warnSig) {
+        return;
+      }
+      for (const actionItem of this.actions) {
+        if (actionItem.id === actionId) {
+          this.lastRenderSignatures.set(actionId, warnSig);
+          await actionItem.setImage(
+            this.manager.renderer.renderOutdatedAddonWarningSvgDataUri()
+          );
+          await actionItem.setTitle("");
+          break;
+        }
+      }
+      return;
+    }
+    const standbySig = `standby:${slot}`;
+    if (this.lastRenderSignatures.get(actionId) === standbySig) {
+      return;
+    }
+    for (const actionItem of this.actions) {
+      if (actionItem.id === actionId) {
+        this.lastRenderSignatures.set(actionId, standbySig);
+        const emptyState = {
+          slot,
+          fileDataId: 0,
+          cooldown: 0,
+          stacks: 0,
+          rawMask: 0,
+          keyPoolIndex: snapshot.slotKeyPoolMap.get(slot) ?? slot,
+          hasAction: false,
+          isUsable: false,
+          notEnoughMana: false,
+          outOfRange: false,
+          onCooldown: false
+        };
+        const svgUri = this.manager.renderer.renderSlotSvgDataUri(
+          emptyState,
+          null
+        );
+        await actionItem.setImage(svgUri);
+        await actionItem.setTitle("");
+        break;
+      }
+    }
+  }
+};
+_init5 = __decoratorStart(_a5);
+WoWSlotAction = __decorateElement(_init5, 0, "WoWSlotAction", _WoWSlotAction_decorators, WoWSlotAction);
+__runInitializers(_init5, 1, WoWSlotAction);
+
+// src/telemetry-manager.ts
+import * as path8 from "node:path";
+import { fileURLToPath as fileURLToPath2 } from "node:url";
 
 // src/win32-bridge.ts
 import { spawn } from "node:child_process";
@@ -19270,21 +20563,39 @@ var Win32TelemetryBridge = class {
     });
   }
   /**
-   * Captures the top-left screen/window region via BitBlt (360x32) and runs the Sync-Scanner
-   * to decode all 116 action slots (234 pixels).
+   * Captures the top-left screen/window region via BitBlt (360x32) and returns
+   * full Protocol v2 telemetry or explicit legacy v1 addon detection status.
    */
-  async captureAndDecodeTelemetry() {
+  async captureAndScanTelemetry() {
     const res = await this.sendCommand({
       cmd: "capture",
       width: 360,
       height: 32
     });
     if (!res.ok || !res.bgraBase64 || !res.width || !res.height) {
-      return null;
+      return {
+        status: "none",
+        frame: null,
+        legacyV1Detected: false
+      };
     }
     const bgraBuffer = Buffer.from(res.bgraBase64, "base64");
-    const match = scanAndDecodeBgraBuffer(bgraBuffer, res.width, res.height, 4);
-    return match ? match.slots : null;
+    return scanBgraBufferWithStatus(bgraBuffer, res.width, res.height, 4);
+  }
+  /**
+   * Captures the top-left screen/window region via BitBlt (360x32) and decodes
+   * the hardened Protocol v2 frame (116 slots + metadata + hearthstone + rotation).
+   */
+  async captureAndDecodeFrame() {
+    const scan = await this.captureAndScanTelemetry();
+    return scan.frame;
+  }
+  /**
+   * Captures and returns only the 116 decoded action slots (or null if sync fails).
+   */
+  async captureAndDecodeTelemetry() {
+    const frame = await this.captureAndDecodeFrame();
+    return frame ? frame.slots : null;
   }
   /**
    * Queries the helper (Registry first, running WoW process fallback) for the WoW root folder.
@@ -19335,21 +20646,162 @@ var Win32TelemetryBridge = class {
   }
 };
 
-// src/actions/slot-action.ts
-var _WoWSlotAction_decorators, _init, _a;
-_WoWSlotAction_decorators = [action({ UUID: "com.behmen.wowdeck.slot" })];
-var WoWSlotAction = class extends (_a = SingletonAction) {
+// src/telemetry-manager.ts
+var RotationBindingAccumulator = class {
+  bindings = /* @__PURE__ */ new Map();
+  // actionId -> poolIndex
+  lastSeenFrame = /* @__PURE__ */ new Map();
+  // actionId -> logical frame counter
+  logicalFrameCounter = 0;
+  ingest(entries, totalCount) {
+    this.logicalFrameCounter++;
+    if (totalCount <= 0) {
+      if (this.bindings.size > 0) {
+        this.bindings.clear();
+        this.lastSeenFrame.clear();
+      }
+      return;
+    }
+    if (entries) {
+      for (const entry of entries) {
+        if (entry.actionId > 0 && entry.keyPoolIndex >= 1 && entry.keyPoolIndex <= MAX_CANDIDATE_POOL_SIZE) {
+          this.bindings.set(entry.actionId, entry.keyPoolIndex);
+          this.lastSeenFrame.set(entry.actionId, this.logicalFrameCounter);
+        }
+      }
+    }
+    const pageCount = Math.max(
+      1,
+      Math.ceil(totalCount / TELEMETRY_ROTATION_SLOTS_PER_FRAME)
+    );
+    const staleThreshold = pageCount * 2 + 1;
+    for (const [actionId, seenFrame] of this.lastSeenFrame.entries()) {
+      if (this.logicalFrameCounter - seenFrame > staleThreshold) {
+        this.bindings.delete(actionId);
+        this.lastSeenFrame.delete(actionId);
+      }
+    }
+  }
+  getPoolIndex(actionId) {
+    return this.bindings.get(actionId);
+  }
+  getAllBindings() {
+    const out = {};
+    for (const [actionId, poolIndex] of this.bindings.entries()) {
+      out[String(actionId)] = poolIndex;
+    }
+    return out;
+  }
+  size() {
+    return this.bindings.size;
+  }
+  clear() {
+    this.bindings.clear();
+    this.lastSeenFrame.clear();
+    this.logicalFrameCounter = 0;
+  }
+};
+var MacroTelemetryAccumulator = class {
+  pendingPart0 = /* @__PURE__ */ new Map();
+  macros = /* @__PURE__ */ new Map();
+  lastSeenFrame = /* @__PURE__ */ new Map();
+  logicalFrameCounter = 0;
+  ingest(packet, macroTotalCount) {
+    this.logicalFrameCounter++;
+    if (macroTotalCount <= 0) {
+      if (this.macros.size > 0 || this.pendingPart0.size > 0) {
+        this.macros.clear();
+        this.pendingPart0.clear();
+        this.lastSeenFrame.clear();
+      }
+      return;
+    }
+    for (const slotKey of Array.from(this.macros.keys())) {
+      if (slotKey > macroTotalCount) {
+        this.macros.delete(slotKey);
+        this.lastSeenFrame.delete(slotKey);
+        this.pendingPart0.delete(slotKey);
+      }
+    }
+    if (packet && packet.macroSlot >= 1 && packet.macroSlot <= macroTotalCount) {
+      if (packet.part === 0) {
+        this.pendingPart0.set(packet.macroSlot, {
+          generationParity: packet.generationParity,
+          scope: packet.scope,
+          keyPoolIndex: packet.keyPoolIndex,
+          suffixByteLen: packet.suffixByteLen ?? 0,
+          iconFileDataId: packet.iconFileDataId ?? 0,
+          first6Bytes: packet.chunkBytes.slice(0, 6)
+        });
+      } else {
+        const p0 = this.pendingPart0.get(packet.macroSlot);
+        if (p0 && p0.generationParity === packet.generationParity && p0.scope === packet.scope && p0.keyPoolIndex === packet.keyPoolIndex) {
+          const combined = [...p0.first6Bytes, ...packet.chunkBytes.slice(0, 10)];
+          const len = Math.min(16, Math.max(0, p0.suffixByteLen));
+          const suffix = Buffer.from(combined.slice(0, len)).toString("utf8");
+          const prefix = packet.scope === "character" ? "WDC_" : "WDA_";
+          this.macros.set(packet.macroSlot, {
+            macroSlot: packet.macroSlot,
+            scope: packet.scope,
+            name: `${prefix}${suffix}`,
+            iconFileDataId: p0.iconFileDataId,
+            keyPoolIndex: packet.keyPoolIndex
+          });
+          this.lastSeenFrame.set(packet.macroSlot, this.logicalFrameCounter);
+          this.pendingPart0.delete(packet.macroSlot);
+        }
+      }
+    }
+    const staleThreshold = Math.max(6, macroTotalCount * 4 + 2);
+    for (const [slotKey, seenFrame] of this.lastSeenFrame.entries()) {
+      if (this.logicalFrameCounter - seenFrame > staleThreshold) {
+        this.macros.delete(slotKey);
+        this.lastSeenFrame.delete(slotKey);
+        this.pendingPart0.delete(slotKey);
+      }
+    }
+  }
+  getAllMacros() {
+    return Array.from(this.macros.values()).sort(
+      (a, b) => a.macroSlot - b.macroSlot
+    );
+  }
+  findByName(name) {
+    if (!name) return void 0;
+    for (const m of this.macros.values()) {
+      if (m.name === name) {
+        return m;
+      }
+    }
+    return void 0;
+  }
+  size() {
+    return this.macros.size;
+  }
+  clear() {
+    this.pendingPart0.clear();
+    this.macros.clear();
+    this.lastSeenFrame.clear();
+    this.logicalFrameCounter = 0;
+  }
+};
+var WoWTelemetryManager = class {
   bridge;
   renderer;
-  actionSettings = /* @__PURE__ */ new Map();
+  listeners = /* @__PURE__ */ new Map();
   slotKeyPoolMap = /* @__PURE__ */ new Map();
-  lastRenderSignatures = /* @__PURE__ */ new Map();
+  rotationAccumulator = new RotationBindingAccumulator();
+  macroAccumulator = new MacroTelemetryAccumulator();
   pollTimer = null;
   isPollingTick = false;
-  isTelemetryActive = false;
-  lastPiSignature = "";
+  telemetryActive = false;
+  legacyV1Detected = false;
+  protocolVersion = null;
+  clientType = null;
+  freeKeybinds = null;
+  latestSlots = null;
+  latestHearthstone = null;
   constructor() {
-    super();
     const pluginDir = path8.resolve(
       path8.dirname(fileURLToPath2(import.meta.url)),
       ".."
@@ -19362,58 +20814,15 @@ var WoWSlotAction = class extends (_a = SingletonAction) {
       logger: plugin_default.logger
     });
   }
-  parseSlot(settings2) {
-    const raw = settings2?.slot;
-    const parsed = typeof raw === "number" ? raw : Number.parseInt(String(raw ?? "1"), 10);
-    if (Number.isNaN(parsed) || parsed < 1) return 1;
-    if (parsed > MAX_ACTION_SLOTS) return MAX_ACTION_SLOTS;
-    return parsed;
-  }
-  async onWillAppear(ev) {
-    const slot = this.parseSlot(ev.payload.settings);
-    this.actionSettings.set(ev.action.id, slot);
-    this.lastRenderSignatures.delete(ev.action.id);
-    if (ev.payload.settings?.slot === void 0) {
-      await ev.action.setSettings({ slot: 1 });
-    }
-    await this.renderStandbyIfNeeded(ev.action.id, slot);
+  subscribe(listenerId, listener) {
+    this.listeners.set(listenerId, listener);
     this.ensurePollingLoop();
   }
-  onWillDisappear(ev) {
-    this.actionSettings.delete(ev.action.id);
-    this.lastRenderSignatures.delete(ev.action.id);
-    if (this.actionSettings.size === 0 && this.pollTimer) {
+  unsubscribe(listenerId) {
+    this.listeners.delete(listenerId);
+    if (this.listeners.size === 0 && this.pollTimer) {
       clearInterval(this.pollTimer);
       this.pollTimer = null;
-    }
-  }
-  async onDidReceiveSettings(ev) {
-    const slot = this.parseSlot(ev.payload.settings);
-    this.actionSettings.set(ev.action.id, slot);
-    this.lastRenderSignatures.delete(ev.action.id);
-    await this.pollOnce();
-    await this.pushLiveBindingsToPropertyInspector(true, slot);
-  }
-  async onPropertyInspectorDidAppear(ev) {
-    this.ensurePollingLoop();
-    const activeSlot = this.actionSettings.get(ev.action.id) ?? 1;
-    await this.pushLiveBindingsToPropertyInspector(true, activeSlot);
-  }
-  async onSendToPlugin(ev) {
-    const requestedSlot = ev.payload && typeof ev.payload.slot === "number" ? this.parseSlot({ slot: ev.payload.slot }) : this.actionSettings.get(ev.action.id) ?? 1;
-    await this.pushLiveBindingsToPropertyInspector(true, requestedSlot);
-  }
-  async onKeyDown(ev) {
-    const slot = this.parseSlot(ev.payload.settings);
-    this.actionSettings.set(ev.action.id, slot);
-    const poolIndex = this.slotKeyPoolMap.get(slot) ?? slot;
-    try {
-      await this.bridge.triggerKeyPoolIndex(poolIndex);
-    } catch (err) {
-      plugin_default.logger.error(
-        `Failed to trigger slot ${slot} (poolIndex ${poolIndex}):`,
-        err
-      );
     }
   }
   ensurePollingLoop() {
@@ -19422,86 +20831,107 @@ var WoWSlotAction = class extends (_a = SingletonAction) {
       void this.pollOnce();
     }, 50);
   }
-  async pushLiveBindingsToPropertyInspector(force = false, explicitSlot) {
-    const currentPiAction = plugin_default.ui.action;
-    if (!currentPiAction && !force) {
-      return;
+  getSnapshot() {
+    return {
+      telemetryActive: this.telemetryActive,
+      legacyV1Detected: this.legacyV1Detected,
+      protocolVersion: this.protocolVersion,
+      clientType: this.clientType,
+      freeKeybinds: this.freeKeybinds,
+      slots: this.latestSlots,
+      hearthstone: this.latestHearthstone,
+      slotKeyPoolMap: this.slotKeyPoolMap,
+      staticPoolByActionId: this.rotationAccumulator.getAllBindings(),
+      macros: this.macroAccumulator.getAllMacros()
+    };
+  }
+  findMacroByName(macroName) {
+    return this.macroAccumulator.findByName(macroName) ?? null;
+  }
+  async triggerMacroByName(macroName) {
+    const macro = this.macroAccumulator.findByName(macroName);
+    if (!macro) {
+      plugin_default.logger.warn(
+        `Macro "${macroName}" is not currently bound via telemetry (waiting for WoW / WDA_ or WDC_ scan).`
+      );
+      return false;
     }
-    const activeSlot = explicitSlot ?? (currentPiAction ? this.actionSettings.get(currentPiAction.id) ?? 1 : 1);
-    const poolBySlot = {};
-    const comboBySlot = {};
-    let mapSig = "";
-    for (let s = 1; s <= MAX_ACTION_SLOTS; s++) {
-      const pIdx = this.slotKeyPoolMap.get(s);
-      if (pIdx && pIdx >= 1 && pIdx <= MAX_CANDIDATE_POOL_SIZE) {
-        poolBySlot[String(s)] = pIdx;
-        comboBySlot[String(s)] = getCandidateKeyByPoolIndex(pIdx).wowComboString;
-        mapSig += `${s}:${pIdx},`;
-      }
+    return this.bridge.triggerKeyPoolIndex(macro.keyPoolIndex);
+  }
+  getStaticPoolIndex(actionId) {
+    return this.rotationAccumulator.getPoolIndex(actionId) ?? null;
+  }
+  getStaticComboString(actionId) {
+    const poolIdx = this.getStaticPoolIndex(actionId);
+    return poolIdx ? getCandidateKeyByPoolIndex(poolIdx).wowComboString : null;
+  }
+  async triggerSlot(slot) {
+    const poolIndex = this.slotKeyPoolMap.get(slot) ?? slot;
+    return this.bridge.triggerKeyPoolIndex(poolIndex);
+  }
+  async triggerStaticAction(actionId) {
+    const poolIndex = this.rotationAccumulator.getPoolIndex(actionId);
+    if (!poolIndex) {
+      plugin_default.logger.warn(
+        `Static action ${actionId} has no active pool key binding yet (waiting for WoW telemetry).`
+      );
+      return false;
     }
-    const activePoolIdx = this.slotKeyPoolMap.get(activeSlot) ?? null;
-    const activeKeyCombo = activePoolIdx ? getCandidateKeyByPoolIndex(activePoolIdx).wowComboString : null;
-    const nextPiSig = `${this.isTelemetryActive ? 1 : 0}|${activeSlot}|${activePoolIdx ?? 0}|${mapSig}`;
-    if (!force && nextPiSig === this.lastPiSignature) {
-      return;
-    }
-    this.lastPiSignature = nextPiSig;
-    try {
-      await plugin_default.ui.sendToPropertyInspector({
-        event: "activeKeyBinding",
-        telemetryActive: this.isTelemetryActive,
-        slot: activeSlot,
-        keyPoolIndex: activePoolIdx,
-        activeKeyCombo,
-        poolBySlot,
-        comboBySlot
-      });
-    } catch {
-    }
+    return this.bridge.triggerKeyPoolIndex(poolIndex);
   }
   async pollOnce() {
-    if (this.isPollingTick || this.actionSettings.size === 0) {
+    if (this.isPollingTick || this.listeners.size === 0) {
       return;
     }
     this.isPollingTick = true;
     try {
-      const slots = await this.bridge.captureAndDecodeTelemetry();
-      if (slots) {
-        this.isTelemetryActive = true;
-        for (const st of slots) {
+      const scan = await this.bridge.captureAndScanTelemetry();
+      if (scan.status === "v2" && scan.frame) {
+        const frame = scan.frame;
+        this.telemetryActive = true;
+        this.legacyV1Detected = false;
+        this.latestSlots = frame.slots;
+        this.latestHearthstone = frame.hearthstone ?? null;
+        if (frame.meta) {
+          this.protocolVersion = frame.meta.protocolVersion;
+          this.clientType = frame.meta.clientType;
+          this.freeKeybinds = frame.meta.freeKeybinds;
+          this.rotationAccumulator.ingest(
+            frame.rotationEntries,
+            frame.meta.rotationTotalCount
+          );
+        }
+        this.macroAccumulator.ingest(
+          frame.macroPacket,
+          frame.macroTotalCount ?? 0
+        );
+        for (const st of frame.slots) {
           if (st.keyPoolIndex >= 1 && st.keyPoolIndex <= MAX_CANDIDATE_POOL_SIZE) {
             this.slotKeyPoolMap.set(st.slot, st.keyPoolIndex);
           }
         }
+      } else if (scan.status === "legacy_v1") {
+        this.telemetryActive = false;
+        this.legacyV1Detected = true;
+        this.protocolVersion = 1;
+        this.clientType = null;
+        this.freeKeybinds = null;
+        this.latestSlots = null;
+        this.latestHearthstone = null;
+        this.rotationAccumulator.clear();
+        this.macroAccumulator.clear();
       } else {
-        this.isTelemetryActive = false;
+        this.telemetryActive = false;
+        this.legacyV1Detected = false;
+        this.protocolVersion = null;
+        this.clientType = null;
+        this.freeKeybinds = null;
+        this.latestSlots = null;
+        this.latestHearthstone = null;
       }
-      await this.pushLiveBindingsToPropertyInspector(false);
-      for (const actionItem of this.actions) {
-        const slotNumber = this.actionSettings.get(actionItem.id) ?? 1;
-        if (!slots) {
-          await this.renderStandbyIfNeeded(actionItem.id, slotNumber);
-          continue;
-        }
-        const slotState = slots[slotNumber - 1];
-        if (!slotState) {
-          continue;
-        }
-        if (slotState.hasAction && slotState.fileDataId > 0 && this.renderer.canAttemptResolve(slotState.fileDataId)) {
-          void this.renderer.resolveIconDataUri(slotState.fileDataId).then((uri) => {
-            if (uri) {
-              this.lastRenderSignatures.delete(actionItem.id);
-            }
-          });
-        }
-        const sig = this.renderer.computeRenderSignature(slotState);
-        if (this.lastRenderSignatures.get(actionItem.id) === sig) {
-          continue;
-        }
-        this.lastRenderSignatures.set(actionItem.id, sig);
-        const dataUri = this.renderer.renderSlotSvgDataUri(slotState);
-        await actionItem.setImage(dataUri);
-        await actionItem.setTitle("");
+      const snapshot = this.getSnapshot();
+      for (const listener of this.listeners.values()) {
+        await listener(snapshot);
       }
     } catch (err) {
       plugin_default.logger.error("Telemetry poll error:", err);
@@ -19509,42 +20939,16 @@ var WoWSlotAction = class extends (_a = SingletonAction) {
       this.isPollingTick = false;
     }
   }
-  async renderStandbyIfNeeded(actionId, slot) {
-    const standbySig = `standby:${slot}`;
-    if (this.lastRenderSignatures.get(actionId) === standbySig) {
-      return;
-    }
-    for (const actionItem of this.actions) {
-      if (actionItem.id === actionId) {
-        this.lastRenderSignatures.set(actionId, standbySig);
-        const emptyState = {
-          slot,
-          fileDataId: 0,
-          cooldown: 0,
-          stacks: 0,
-          rawMask: 0,
-          keyPoolIndex: this.slotKeyPoolMap.get(slot) ?? slot,
-          hasAction: false,
-          isUsable: false,
-          notEnoughMana: false,
-          outOfRange: false,
-          onCooldown: false
-        };
-        const svgUri = this.renderer.renderSlotSvgDataUri(emptyState, null);
-        await actionItem.setImage(svgUri);
-        await actionItem.setTitle("");
-        break;
-      }
-    }
-  }
 };
-_init = __decoratorStart(_a);
-WoWSlotAction = __decorateElement(_init, 0, "WoWSlotAction", _WoWSlotAction_decorators, WoWSlotAction);
-__runInitializers(_init, 1, WoWSlotAction);
 
 // src/plugin.ts
 plugin_default.logger.setLevel("info");
-plugin_default.actions.registerAction(new WoWSlotAction());
+var telemetryManager = new WoWTelemetryManager();
+plugin_default.actions.registerAction(new WoWSlotAction(telemetryManager));
+plugin_default.actions.registerAction(new WoWGroupToolsAction(telemetryManager));
+plugin_default.actions.registerAction(new WoWInteractionAction(telemetryManager));
+plugin_default.actions.registerAction(new WoWHearthstoneAction(telemetryManager));
+plugin_default.actions.registerAction(new WoWMacroAction(telemetryManager));
 void plugin_default.connect();
 /*! Bundled license information:
 

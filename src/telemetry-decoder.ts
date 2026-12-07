@@ -64,12 +64,94 @@ export interface CandidateKeyEntry {
 export type SlotKeyBinding = CandidateKeyEntry;
 
 export const MAX_ACTION_SLOTS = 116;
-export const MAX_CANDIDATE_POOL_SIZE = 174;
-export const TELEMETRY_STRIP_WIDTH = 234; // 2 Sync Header pixels + 116 * 2 Slot pixels
+export const MAX_CANDIDATE_POOL_SIZE = 255;
+export const TELEMETRY_STRIP_WIDTH = 234; // Legacy v1 width: 2 Start Sync + 116 * 2 Slot pixels
+export const TELEMETRY_PROTOCOL_VERSION = 2;
+export const TELEMETRY_STRIP_WIDTH_V2 = 242; // 2 Start Sync + 232 Slot pixels + 6 v2 Extension pixels + 1 XOR Checksum + 1 End Sync
+export const TELEMETRY_ROTATION_SLOTS_PER_FRAME = 4;
+export const MAX_PREFIX_MACROS = 20;
+export const MACRO_QUESTION_MARK_ICON_ID = 134400;
 
 export const SYNC_HEADER_0: Readonly<RGBPixel> = Object.freeze({ r: 18, g: 52, b: 86 }); // 0x12, 0x34, 0x56
 export const SYNC_HEADER_1: Readonly<RGBPixel> = Object.freeze({ r: 120, g: 154, b: 188 }); // 0x78, 0x9A, 0xBC
 export const SYNC_HEADER_ROW1: Readonly<RGBPixel> = Object.freeze({ r: 188, g: 154, b: 120 }); // Row 1 sub-second cooldown progress marker
+export const SYNC_END_ROW0: Readonly<RGBPixel> = Object.freeze({ r: 86, g: 52, b: 18 }); // Row 0 End Sync marker (x=241)
+export const SYNC_END_ROW1: Readonly<RGBPixel> = Object.freeze({ r: 120, g: 188, b: 154 }); // Row 1 End Sync marker (x=241)
+
+export type WoWClientType = "forever" | "retail";
+
+export interface HearthstoneTelemetry {
+    hasHearthstone: boolean;
+    isUsable: boolean;
+    onCooldown: boolean;
+    cooldown: number;
+    cooldownProgress: number;
+    cooldownTotalDuration: number;
+}
+
+export interface RotationBindingEntry {
+    actionId: number;
+    keyPoolIndex: number;
+}
+
+export type MacroScope = "account" | "character";
+
+export interface DecodedMacroTelemetry {
+    macroSlot: number;
+    scope: MacroScope;
+    name: string;
+    iconFileDataId: number;
+    keyPoolIndex: number;
+}
+
+export interface MacroTelemetryPacket {
+    part: 0 | 1;
+    generationParity: 0 | 1;
+    macroSlot: number;
+    scope: MacroScope;
+    keyPoolIndex: number;
+    suffixByteLen?: number;
+    iconFileDataId?: number;
+    chunkBytes: number[];
+}
+
+export interface TelemetryFrameMeta {
+    protocolVersion: number;
+    clientType: WoWClientType;
+    freeKeybinds: number;
+    rotationTotalCount: number;
+    rotationFrameIndex: number;
+}
+
+export interface DecodedTelemetryFrame {
+    slots: DecodedSlotTelemetry[];
+    syncX: number;
+    syncY: number;
+    meta?: TelemetryFrameMeta;
+    hearthstone?: HearthstoneTelemetry;
+    rotationEntries?: RotationBindingEntry[];
+    macroTotalCount?: number;
+    macroPacket?: MacroTelemetryPacket | null;
+}
+
+export interface ScanDecodeOptions {
+    allowLegacyV1?: boolean;
+}
+
+export type TelemetryScanStatus = "v2" | "legacy_v1" | "none";
+
+export interface LegacyV1DetectionResult {
+    syncX: number;
+    syncY: number;
+}
+
+export interface TelemetryScanResult {
+    status: TelemetryScanStatus;
+    frame: DecodedTelemetryFrame | null;
+    legacyV1Detected: boolean;
+    legacySyncX?: number;
+    legacySyncY?: number;
+}
 
 export const STATUS_BITS = Object.freeze({
     HAS_ACTION: 1 << 0, // 1
@@ -169,6 +251,21 @@ export const NUMPAD_DIGITS_10: ReadonlyArray<VirtualKeyDefinition> = Object.free
     { keyName: "NUMPAD9", vkCode: 0x69, isExtendedKey: false },
 ]);
 
+export const F_KEYS_12: ReadonlyArray<VirtualKeyDefinition> = Object.freeze([
+    { keyName: "F1", vkCode: 0x70, isExtendedKey: false },
+    { keyName: "F2", vkCode: 0x71, isExtendedKey: false },
+    { keyName: "F3", vkCode: 0x72, isExtendedKey: false },
+    { keyName: "F4", vkCode: 0x73, isExtendedKey: false },
+    { keyName: "F5", vkCode: 0x74, isExtendedKey: false },
+    { keyName: "F6", vkCode: 0x75, isExtendedKey: false },
+    { keyName: "F7", vkCode: 0x76, isExtendedKey: false },
+    { keyName: "F8", vkCode: 0x77, isExtendedKey: false },
+    { keyName: "F9", vkCode: 0x78, isExtendedKey: false },
+    { keyName: "F10", vkCode: 0x79, isExtendedKey: false },
+    { keyName: "F11", vkCode: 0x7a, isExtendedKey: false },
+    { keyName: "F12", vkCode: 0x7b, isExtendedKey: false },
+]);
+
 function buildCandidateKeyPool(): ReadonlyArray<CandidateKeyEntry> {
     const pool: CandidateKeyEntry[] = [];
 
@@ -258,6 +355,135 @@ function buildCandidateKeyPool(): ReadonlyArray<CandidateKeyEntry> {
                 alt: false,
                 shift: false,
                 wowComboString: `CTRL-${def.keyName}`,
+            }),
+        );
+    }
+
+    // 175..186: Unmodified F1..F12 (WoW Forever ignores F13..F24)
+    for (const def of F_KEYS_12) {
+        const idx = pool.length + 1;
+        pool.push(
+            Object.freeze({
+                poolIndex: idx,
+                slot: idx,
+                keyName: def.keyName,
+                vkCode: def.vkCode,
+                isExtendedKey: def.isExtendedKey,
+                ctrl: false,
+                alt: false,
+                shift: false,
+                wowComboString: def.keyName,
+            }),
+        );
+    }
+
+    // 187..197: SHIFT-F1..F12 excluding SHIFT-F10 (Windows context menu shortcut)
+    for (const def of F_KEYS_12) {
+        if (def.keyName === "F10") continue;
+        const idx = pool.length + 1;
+        pool.push(
+            Object.freeze({
+                poolIndex: idx,
+                slot: idx,
+                keyName: def.keyName,
+                vkCode: def.vkCode,
+                isExtendedKey: def.isExtendedKey,
+                ctrl: false,
+                alt: false,
+                shift: true,
+                wowComboString: `SHIFT-${def.keyName}`,
+            }),
+        );
+    }
+
+    // 198..208: CTRL-F1..F12 excluding CTRL-F4 (Windows MDI close shortcut)
+    for (const def of F_KEYS_12) {
+        if (def.keyName === "F4") continue;
+        const idx = pool.length + 1;
+        pool.push(
+            Object.freeze({
+                poolIndex: idx,
+                slot: idx,
+                keyName: def.keyName,
+                vkCode: def.vkCode,
+                isExtendedKey: def.isExtendedKey,
+                ctrl: true,
+                alt: false,
+                shift: false,
+                wowComboString: `CTRL-${def.keyName}`,
+            }),
+        );
+    }
+
+    // 209..220: CTRL-SHIFT-F1..F12
+    for (const def of F_KEYS_12) {
+        const idx = pool.length + 1;
+        pool.push(
+            Object.freeze({
+                poolIndex: idx,
+                slot: idx,
+                keyName: def.keyName,
+                vkCode: def.vkCode,
+                isExtendedKey: def.isExtendedKey,
+                ctrl: true,
+                alt: false,
+                shift: true,
+                wowComboString: `CTRL-SHIFT-${def.keyName}`,
+            }),
+        );
+    }
+
+    // 221..232: ALT-SHIFT-F1..F12
+    for (const def of F_KEYS_12) {
+        const idx = pool.length + 1;
+        pool.push(
+            Object.freeze({
+                poolIndex: idx,
+                slot: idx,
+                keyName: def.keyName,
+                vkCode: def.vkCode,
+                isExtendedKey: def.isExtendedKey,
+                ctrl: false,
+                alt: true,
+                shift: true,
+                wowComboString: `ALT-SHIFT-${def.keyName}`,
+            }),
+        );
+    }
+
+    // 233..244: ALT-CTRL-SHIFT-F1..F12 (canonical WoW 3-modifier syntax; never pure CTRL-ALT)
+    for (const def of F_KEYS_12) {
+        const idx = pool.length + 1;
+        pool.push(
+            Object.freeze({
+                poolIndex: idx,
+                slot: idx,
+                keyName: def.keyName,
+                vkCode: def.vkCode,
+                isExtendedKey: def.isExtendedKey,
+                ctrl: true,
+                alt: true,
+                shift: true,
+                wowComboString: `ALT-CTRL-SHIFT-${def.keyName}`,
+            }),
+        );
+    }
+
+    // 245..255: ALT-CTRL-SHIFT- + first 11 layout-independent keys (1..9, NUMPADMULTIPLY, NUMPADPLUS)
+    for (let i = 0; i < 11; i++) {
+        const def = BASE_KEYS_41[i];
+        const idx = pool.length + 1;
+        pool.push(
+            Object.freeze({
+                poolIndex: idx,
+                slot: idx,
+                keyName: def.keyName,
+                vkCode: def.vkCode,
+                isExtendedKey: def.isExtendedKey,
+                ctrl: true,
+                alt: true,
+                shift: true,
+                wowComboString: `ALT-CTRL-SHIFT-${def.keyName}`,
             }),
         );
     }
@@ -462,6 +688,192 @@ export function encodeTelemetryRow1Strip(
     return strip;
 }
 
+export interface EncodeTelemetryV2Params {
+    slots: ReadonlyArray<Partial<DecodedSlotTelemetry>>;
+    clientType?: WoWClientType;
+    freeKeybinds?: number;
+    rotationTotalCount?: number;
+    rotationFrameIndex?: number;
+    rotationEntries?: ReadonlyArray<RotationBindingEntry>;
+    hearthstone?: Partial<HearthstoneTelemetry>;
+    macroTotalCount?: number;
+    macroPacket?: {
+        macro: DecodedMacroTelemetry;
+        part: 0 | 1;
+        generationParity?: 0 | 1;
+    };
+}
+
+function truncateUtf8ForMacroSuffix(name: string, scope: MacroScope): Uint8Array {
+    const prefix = scope === "character" ? "WDC_" : "WDA_";
+    const suffix = name.startsWith(prefix)
+        ? name.slice(4)
+        : (name.startsWith("WDA_") || name.startsWith("WDC_") ? name.slice(4) : name);
+    const raw = Buffer.from(suffix, "utf8");
+    if (raw.length <= 16) {
+        return raw;
+    }
+    let cut = 16;
+    while (cut > 0 && (raw[cut] & 0xc0) === 0x80) {
+        cut--;
+    }
+    return raw.subarray(0, cut);
+}
+
+/**
+ * Encodes one WDA_/WDC_ prefix macro into two 4-pixel Row 1 payloads (x=236..239)
+ * matching WoWDeckBridge.lua byte-for-byte.
+ */
+export function encodeMacroTelemetryPackets(
+    macro: DecodedMacroTelemetry,
+    generationParity: 0 | 1 = 0,
+): { part0: RGBPixel[]; part1: RGBPixel[] } {
+    const suffixBytes = truncateUtf8ForMacroSuffix(macro.name, macro.scope);
+    const suffixLen = Math.min(16, suffixBytes.length);
+    const padded = new Uint8Array(16);
+    padded.set(suffixBytes.subarray(0, suffixLen));
+
+    const scopeBit = macro.scope === "character" ? 1 : 0;
+    const slotBits = Math.max(1, Math.min(MAX_PREFIX_MACROS, Math.floor(macro.macroSlot))) & 0x1f;
+    const poolIdx = clampByte(macro.keyPoolIndex);
+    const fid = Math.floor(macro.iconFileDataId) >>> 0;
+
+    const hdr0 = (0 << 7) | ((generationParity & 1) << 6) | (scopeBit << 5) | slotBits;
+    const part0: RGBPixel[] = [
+        { r: hdr0, g: poolIdx, b: suffixLen },
+        { r: (fid >>> 16) & 0xff, g: (fid >>> 8) & 0xff, b: fid & 0xff },
+        { r: padded[0], g: padded[1], b: padded[2] },
+        { r: padded[3], g: padded[4], b: padded[5] },
+    ];
+
+    const hdr1 = (1 << 7) | ((generationParity & 1) << 6) | (scopeBit << 5) | slotBits;
+    const part1: RGBPixel[] = [
+        { r: hdr1, g: poolIdx, b: padded[6] },
+        { r: padded[7], g: padded[8], b: padded[9] },
+        { r: padded[10], g: padded[11], b: padded[12] },
+        { r: padded[13], g: padded[14], b: padded[15] },
+    ];
+
+    return { part0, part1 };
+}
+
+function xorRowsRange(pixels: ReadonlyArray<RGBPixel>, startIdx: number, endIdxInclusive: number): RGBPixel {
+    let r = 0;
+    let g = 0;
+    let b = 0;
+    for (let i = startIdx; i <= endIdxInclusive; i++) {
+        const px = pixels[i];
+        r ^= clampByte(px.r);
+        g ^= clampByte(px.g);
+        b ^= clampByte(px.b);
+    }
+    return { r, g, b };
+}
+
+/**
+ * Encodes a complete 242x2 Protocol v2 strip (Row 0 + Row 1) matching WoWDeckBridge.lua:
+ *   x=0..1     : Start sync markers
+ *   x=2..233   : 116 slots (Row 0 FileDataID/Status/KeyPool, Row 1 16-bit progress + 8-bit stacks)
+ *   x=234      : Row 0 {r:2, g:clientFlag, b:freeKeybinds} | Row 1 {r:hsCd, g:hsMask, b:hsDur}
+ *   x=235      : Row 0 {r:rotTotal, g:rotFrameIdx, b:0}   | Row 1 {r:hsPHigh, g:hsPLow, b:hsProg8}
+ *   x=236..239 : Row 0 up to 4 time-multiplexed rotation entries | Row 1 reserved (0,0,0)
+ *   x=240      : Exact XOR checksum over x=2..239 for each row
+ *   x=241      : End sync markers (SYNC_END_ROW0 / SYNC_END_ROW1)
+ */
+export function encodeTelemetryStripV2(params: EncodeTelemetryV2Params): { row0: RGBPixel[]; row1: RGBPixel[] } {
+    const row0: RGBPixel[] = new Array(TELEMETRY_STRIP_WIDTH_V2);
+    const row1: RGBPixel[] = new Array(TELEMETRY_STRIP_WIDTH_V2);
+
+    const legacyRow0 = encodeTelemetryStrip(params.slots);
+    const legacyRow1 = encodeTelemetryRow1Strip(params.slots);
+    for (let x = 0; x < TELEMETRY_STRIP_WIDTH; x++) {
+        row0[x] = legacyRow0[x];
+        if (x >= 2 && x % 2 === 1) {
+            const slotIdx = Math.floor((x - 2) / 2) + 1;
+            const slotState = params.slots.find((item) => item.slot === slotIdx) ?? params.slots[slotIdx - 1];
+            const cdProgress = Math.min(1.0, Math.max(0.0, slotState?.cooldownProgress ?? 0));
+            const prog8 = slotState?.hasAction && slotState?.onCooldown && cdProgress > 0
+                ? clampByte(Math.floor(cdProgress * 255 + 0.5))
+                : 0;
+            row1[x] = { ...legacyRow1[x], r: prog8 };
+        } else {
+            row1[x] = legacyRow1[x];
+        }
+    }
+
+    const clientFlag = params.clientType === "retail" ? 1 : 0;
+    const freeKeybinds = clampByte(params.freeKeybinds ?? 0);
+    const rotTotal = clampByte(params.rotationTotalCount ?? 0);
+    const rotFrameIdx = clampByte(params.rotationFrameIndex ?? 0);
+    const macroTotalCount = clampByte(params.macroTotalCount ?? 0);
+
+    row0[234] = { r: TELEMETRY_PROTOCOL_VERSION, g: clientFlag, b: freeKeybinds };
+    row0[235] = { r: rotTotal, g: rotFrameIdx, b: macroTotalCount };
+
+    const entries = params.rotationEntries ?? [];
+    for (let i = 0; i < TELEMETRY_ROTATION_SLOTS_PER_FRAME; i++) {
+        const entry = entries[i];
+        if (entry && entry.actionId > 0 && entry.keyPoolIndex > 0) {
+            row0[236 + i] = {
+                r: (entry.actionId >> 8) & 0xff,
+                g: entry.actionId & 0xff,
+                b: clampByte(entry.keyPoolIndex),
+            };
+        } else {
+            row0[236 + i] = { r: 0, g: 0, b: 0 };
+        }
+    }
+
+    const hs = params.hearthstone;
+    if (hs && hs.hasHearthstone) {
+        let hsMask = STATUS_BITS.HAS_ACTION;
+        if (hs.isUsable) hsMask |= STATUS_BITS.IS_USABLE;
+        if (hs.onCooldown) hsMask |= STATUS_BITS.ON_COOLDOWN;
+
+        const hsProgress = Math.min(1.0, Math.max(0.0, hs.cooldownProgress ?? 0));
+        row1[234] = {
+            r: encodeCooldownByte(hs.cooldown ?? 0),
+            g: hsMask,
+            b: encodeCooldownByte(hs.cooldownTotalDuration ?? 0),
+        };
+        if (hs.onCooldown && hsProgress > 0) {
+            const prog16 = Math.min(65535, Math.max(0, Math.floor(hsProgress * 65535 + 0.5)));
+            row1[235] = {
+                r: (prog16 >> 8) & 0xff,
+                g: prog16 & 0xff,
+                b: clampByte(Math.floor(hsProgress * 255 + 0.5)),
+            };
+        } else {
+            row1[235] = { r: 0, g: 0, b: 0 };
+        }
+    } else {
+        row1[234] = { r: 0, g: 0, b: 0 };
+        row1[235] = { r: 0, g: 0, b: 0 };
+    }
+
+    if (params.macroPacket && macroTotalCount > 0) {
+        const packets = encodeMacroTelemetryPackets(
+            params.macroPacket.macro,
+            params.macroPacket.generationParity ?? 0,
+        );
+        const chosen = params.macroPacket.part === 1 ? packets.part1 : packets.part0;
+        for (let i = 0; i < 4; i++) {
+            row1[236 + i] = { ...chosen[i] };
+        }
+    } else {
+        for (let i = 0; i < TELEMETRY_ROTATION_SLOTS_PER_FRAME; i++) {
+            row1[236 + i] = { r: 0, g: 0, b: 0 };
+        }
+    }
+
+    row0[240] = xorRowsRange(row0, 2, 239);
+    row1[240] = xorRowsRange(row1, 2, 239);
+    row0[241] = { ...SYNC_END_ROW0 };
+    row1[241] = { ...SYNC_END_ROW1 };
+
+    return { row0, row1 };
+}
+
 export function isPixelMatch(a: RGBPixel, b: RGBPixel, tolerance = 0): boolean {
     return (
         Math.abs(a.r - b.r) <= tolerance &&
@@ -494,19 +906,323 @@ export function decodeTelemetryStripAtOffset(
     return result;
 }
 
+function matchesSyncAt(
+    bgra: Uint8Array | Buffer,
+    pixelByteOffset: number,
+    expected: RGBPixel,
+    tolerance: number,
+): boolean {
+    return (
+        Math.abs(bgra[pixelByteOffset + 2] - expected.r) <= tolerance &&
+        Math.abs(bgra[pixelByteOffset + 1] - expected.g) <= tolerance &&
+        Math.abs(bgra[pixelByteOffset] - expected.b) <= tolerance
+    );
+}
+
+function decodeRow1SlotOverlay(
+    bgra: Uint8Array | Buffer,
+    progRowIdx0: number,
+    slots: DecodedSlotTelemetry[],
+): void {
+    for (let s = 1; s <= MAX_ACTION_SLOTS; s++) {
+        const slotEntry = slots[s - 1];
+        if (!slotEntry.hasAction) {
+            slotEntry.cooldownProgress = 0;
+            continue;
+        }
+
+        const progOffsetA = progRowIdx0 + (2 + (s - 1) * 2) * 4;
+        const progOffsetB = progOffsetA + 4;
+
+        // Row 1 Pixel B Green encodes full 8-bit stacks (0..255) regardless of cooldown state.
+        slotEntry.stacks = clampByte(bgra[progOffsetB + 1]);
+
+        if (slotEntry.cooldown <= 0 && !slotEntry.onCooldown) {
+            slotEntry.cooldownProgress = 0;
+            continue;
+        }
+
+        const pHigh = bgra[progOffsetA + 2];
+        const pLow = bgra[progOffsetA + 1];
+        const durByte = bgra[progOffsetA];
+        const directFloatByte = bgra[progOffsetB + 2];
+
+        const prog16 = ((pHigh << 8) | pLow) / 65535;
+        const prog8 = directFloatByte / 255;
+        const resolvedProgress = prog16 > 0 ? prog16 : prog8;
+
+        if (resolvedProgress > 0) {
+            slotEntry.cooldownProgress = Math.min(1.0, Math.max(0.0, resolvedProgress));
+        }
+        if (durByte > 0) {
+            slotEntry.cooldownTotalDuration = decodeCooldownByte(durByte);
+        }
+    }
+}
+
 /**
  * Scans a 2D BGRA pixel buffer (as returned by Windows GDI GetDIBits)
  * in the top-left region for the 1:1 Physical Pixel Sync Header:
- *   Pixel 0 == [18, 52, 86] (0x12, 0x34, 0x56)
- *   Pixel 1 == [120, 154, 188] (0x78, 0x9A, 0xBC)
- * Decodes all 116 slots (234 pixels total).
+ *   Row 0 Start == [18, 52, 86] + [120, 154, 188], Row 1 Start == [18, 52, 86] + [188, 154, 120]
+ *   Row 0 End   == [86, 52, 18],                  Row 1 End   == [120, 188, 154] (at x=241)
+ * Protocol v2 validates Row 1, End-Sync markers, and exact XOR checksums over x=2..239.
  */
 export function scanAndDecodeBgraBuffer(
     bgra: Uint8Array | Buffer,
     width: number,
     height: number,
     tolerance = 4,
-): { slots: DecodedSlotTelemetry[]; syncX: number; syncY: number } | null {
+    options?: ScanDecodeOptions,
+): DecodedTelemetryFrame | null {
+    if (width < TELEMETRY_STRIP_WIDTH || height < 1) {
+        return null;
+    }
+    const requiredBytes = width * height * 4;
+    if (bgra.length < requiredBytes) {
+        return null;
+    }
+
+    // Strict Protocol v2 pass (Row 0 + Row 1 sync, End-Sync, version/bounds check, XOR checksum)
+    if (width >= TELEMETRY_STRIP_WIDTH_V2 && height >= 2) {
+        const maxSearchXV2 = width - TELEMETRY_STRIP_WIDTH_V2;
+        for (let y = 0; y <= height - 2; y++) {
+            const row0Offset = y * width * 4;
+            const row1Offset = (y + 1) * width * 4;
+            for (let x = 0; x <= maxSearchXV2; x++) {
+                const idx0 = row0Offset + x * 4;
+                const r1Idx0 = row1Offset + x * 4;
+                if (
+                    !matchesSyncAt(bgra, idx0, SYNC_HEADER_0, tolerance) ||
+                    !matchesSyncAt(bgra, idx0 + 4, SYNC_HEADER_1, tolerance) ||
+                    !matchesSyncAt(bgra, r1Idx0, SYNC_HEADER_0, tolerance) ||
+                    !matchesSyncAt(bgra, r1Idx0 + 4, SYNC_HEADER_ROW1, tolerance) ||
+                    !matchesSyncAt(bgra, idx0 + 241 * 4, SYNC_END_ROW0, tolerance) ||
+                    !matchesSyncAt(bgra, r1Idx0 + 241 * 4, SYNC_END_ROW1, tolerance)
+                ) {
+                    continue;
+                }
+
+                const metaOff = idx0 + 234 * 4;
+                const protocolVersion = bgra[metaOff + 2];
+                const clientByte = bgra[metaOff + 1];
+                const freeKeybinds = bgra[metaOff];
+                if (protocolVersion !== TELEMETRY_PROTOCOL_VERSION || freeKeybinds > MAX_CANDIDATE_POOL_SIZE) {
+                    continue;
+                }
+
+                // Exact XOR checksum verification across payload x=2..239 for BOTH rows
+                let xr0 = 0;
+                let xg0 = 0;
+                let xb0 = 0;
+                let xr1 = 0;
+                let xg1 = 0;
+                let xb1 = 0;
+                for (let px = 2; px <= 239; px++) {
+                    const p0 = idx0 + px * 4;
+                    const p1 = r1Idx0 + px * 4;
+                    xb0 ^= bgra[p0];
+                    xg0 ^= bgra[p0 + 1];
+                    xr0 ^= bgra[p0 + 2];
+                    xb1 ^= bgra[p1];
+                    xg1 ^= bgra[p1 + 1];
+                    xr1 ^= bgra[p1 + 2];
+                }
+                const chkOff0 = idx0 + 240 * 4;
+                const chkOff1 = r1Idx0 + 240 * 4;
+                if (
+                    xr0 !== bgra[chkOff0 + 2] ||
+                    xg0 !== bgra[chkOff0 + 1] ||
+                    xb0 !== bgra[chkOff0] ||
+                    xr1 !== bgra[chkOff1 + 2] ||
+                    xg1 !== bgra[chkOff1 + 1] ||
+                    xb1 !== bgra[chkOff1]
+                ) {
+                    continue;
+                }
+
+                const slots: DecodedSlotTelemetry[] = new Array(MAX_ACTION_SLOTS);
+                for (let s = 1; s <= MAX_ACTION_SLOTS; s++) {
+                    const offsetA = idx0 + (2 + (s - 1) * 2) * 4;
+                    const offsetB = offsetA + 4;
+                    slots[s - 1] = decodeSlotPixels(
+                        s,
+                        { r: bgra[offsetA + 2], g: bgra[offsetA + 1], b: bgra[offsetA] },
+                        { r: bgra[offsetB + 2], g: bgra[offsetB + 1], b: bgra[offsetB] },
+                    );
+                }
+                decodeRow1SlotOverlay(bgra, r1Idx0, slots);
+
+                const rotInfoOff = idx0 + 235 * 4;
+                const meta: TelemetryFrameMeta = {
+                    protocolVersion,
+                    clientType: clientByte === 1 ? "retail" : "forever",
+                    freeKeybinds,
+                    rotationTotalCount: bgra[rotInfoOff + 2],
+                    rotationFrameIndex: bgra[rotInfoOff + 1],
+                };
+
+                const rotationEntries: RotationBindingEntry[] = [];
+                for (let i = 0; i < TELEMETRY_ROTATION_SLOTS_PER_FRAME; i++) {
+                    const rOff = idx0 + (236 + i) * 4;
+                    const actionId = ((bgra[rOff + 2] << 8) | bgra[rOff + 1]) >>> 0;
+                    const keyPoolIndex = clampByte(bgra[rOff]);
+                    if (actionId > 0 && keyPoolIndex > 0) {
+                        rotationEntries.push({ actionId, keyPoolIndex });
+                    }
+                }
+
+                const hsOff0 = r1Idx0 + 234 * 4;
+                const hsOff1 = r1Idx0 + 235 * 4;
+                const hsMask = bgra[hsOff0 + 1];
+                const hasHearthstone = (hsMask & STATUS_BITS.HAS_ACTION) !== 0;
+                const hsProg16 = ((bgra[hsOff1 + 2] << 8) | bgra[hsOff1 + 1]) / 65535;
+                const hsProg8 = bgra[hsOff1] / 255;
+                const hsProgress = hsProg16 > 0 ? hsProg16 : hsProg8;
+                const hearthstone: HearthstoneTelemetry = {
+                    hasHearthstone,
+                    isUsable: hasHearthstone && (hsMask & STATUS_BITS.IS_USABLE) !== 0,
+                    onCooldown: hasHearthstone && (hsMask & STATUS_BITS.ON_COOLDOWN) !== 0,
+                    cooldown: hasHearthstone ? decodeCooldownByte(bgra[hsOff0 + 2]) : 0,
+                    cooldownProgress: hasHearthstone ? Math.min(1.0, Math.max(0.0, hsProgress)) : 0,
+                    cooldownTotalDuration: hasHearthstone && bgra[hsOff0] > 0 ? decodeCooldownByte(bgra[hsOff0]) : 0,
+                };
+
+                const macroTotalCount = bgra[rotInfoOff];
+                let macroPacket: MacroTelemetryPacket | null = null;
+                if (macroTotalCount > 0) {
+                    const m0Off = r1Idx0 + 236 * 4;
+                    const m1Off = r1Idx0 + 237 * 4;
+                    const m2Off = r1Idx0 + 238 * 4;
+                    const m3Off = r1Idx0 + 239 * 4;
+
+                    const hdr = bgra[m0Off + 2];
+                    const part: 0 | 1 = (hdr & 0x80) !== 0 ? 1 : 0;
+                    const generationParity: 0 | 1 = (hdr & 0x40) !== 0 ? 1 : 0;
+                    const scope: MacroScope = (hdr & 0x20) !== 0 ? "character" : "account";
+                    const macroSlot = hdr & 0x1f;
+                    const mPoolIdx = bgra[m0Off + 1];
+
+                    if (
+                        macroSlot >= 1 &&
+                        macroSlot <= MAX_PREFIX_MACROS &&
+                        mPoolIdx >= 1 &&
+                        mPoolIdx <= MAX_CANDIDATE_POOL_SIZE
+                    ) {
+                        if (part === 0) {
+                            const suffixByteLen = Math.min(16, bgra[m0Off]);
+                            const iconFileDataId =
+                                ((bgra[m1Off + 2] << 16) | (bgra[m1Off + 1] << 8) | bgra[m1Off]) >>> 0;
+                            macroPacket = {
+                                part: 0,
+                                generationParity,
+                                macroSlot,
+                                scope,
+                                keyPoolIndex: mPoolIdx,
+                                suffixByteLen,
+                                iconFileDataId,
+                                chunkBytes: [
+                                    bgra[m2Off + 2],
+                                    bgra[m2Off + 1],
+                                    bgra[m2Off],
+                                    bgra[m3Off + 2],
+                                    bgra[m3Off + 1],
+                                    bgra[m3Off],
+                                ],
+                            };
+                        } else {
+                            macroPacket = {
+                                part: 1,
+                                generationParity,
+                                macroSlot,
+                                scope,
+                                keyPoolIndex: mPoolIdx,
+                                chunkBytes: [
+                                    bgra[m0Off],
+                                    bgra[m1Off + 2],
+                                    bgra[m1Off + 1],
+                                    bgra[m1Off],
+                                    bgra[m2Off + 2],
+                                    bgra[m2Off + 1],
+                                    bgra[m2Off],
+                                    bgra[m3Off + 2],
+                                    bgra[m3Off + 1],
+                                    bgra[m3Off],
+                                ],
+                            };
+                        }
+                    }
+                }
+
+                return {
+                    slots,
+                    syncX: x,
+                    syncY: y,
+                    meta,
+                    hearthstone,
+                    rotationEntries,
+                    macroTotalCount,
+                    macroPacket,
+                };
+            }
+        }
+    }
+
+    if (!options?.allowLegacyV1) {
+        return null;
+    }
+
+    const maxSearchX = width - TELEMETRY_STRIP_WIDTH;
+    for (let y = 0; y < height; y++) {
+        const rowOffset = y * width * 4;
+        for (let x = 0; x <= maxSearchX; x++) {
+            const idx0 = rowOffset + x * 4;
+            if (
+                matchesSyncAt(bgra, idx0, SYNC_HEADER_0, tolerance) &&
+                matchesSyncAt(bgra, idx0 + 4, SYNC_HEADER_1, tolerance)
+            ) {
+                const slots: DecodedSlotTelemetry[] = new Array(MAX_ACTION_SLOTS);
+                for (let s = 1; s <= MAX_ACTION_SLOTS; s++) {
+                    const offsetA = idx0 + (2 + (s - 1) * 2) * 4;
+                    const offsetB = offsetA + 4;
+                    slots[s - 1] = decodeSlotPixels(
+                        s,
+                        { r: bgra[offsetA + 2], g: bgra[offsetA + 1], b: bgra[offsetA] },
+                        { r: bgra[offsetB + 2], g: bgra[offsetB + 1], b: bgra[offsetB] },
+                    );
+                }
+
+                const maxProgressRowY = Math.min(height - 1, y + 3);
+                for (let progY = y + 1; progY <= maxProgressRowY; progY++) {
+                    const progRowIdx0 = (progY * width + x) * 4;
+                    if (
+                        matchesSyncAt(bgra, progRowIdx0, SYNC_HEADER_0, tolerance) &&
+                        matchesSyncAt(bgra, progRowIdx0 + 4, SYNC_HEADER_ROW1, tolerance)
+                    ) {
+                        decodeRow1SlotOverlay(bgra, progRowIdx0, slots);
+                        break;
+                    }
+                }
+
+                return { slots, syncX: x, syncY: y };
+            }
+        }
+    }
+
+    return null;
+}
+
+/**
+ * Inspects a BGRA capture buffer for a legacy Protocol v1 strip (234 px wide)
+ * when no valid Protocol v2 frame could be decoded.
+ * Explicitly rejects buffers that carry a Protocol v2 End-Sync marker at x+241
+ * so contrast/gamma-distorted v2 frames are NOT misclassified as outdated v1 addons.
+ */
+export function detectLegacyV1Header(
+    bgra: Uint8Array | Buffer,
+    width: number,
+    height: number,
+    tolerance = 2,
+): LegacyV1DetectionResult | null {
     if (width < TELEMETRY_STRIP_WIDTH || height < 1) {
         return null;
     }
@@ -516,112 +1232,102 @@ export function scanAndDecodeBgraBuffer(
     }
 
     const maxSearchX = width - TELEMETRY_STRIP_WIDTH;
-
     for (let y = 0; y < height; y++) {
         const rowOffset = y * width * 4;
         for (let x = 0; x <= maxSearchX; x++) {
             const idx0 = rowOffset + x * 4;
-            const b0 = bgra[idx0];
-            const g0 = bgra[idx0 + 1];
-            const r0 = bgra[idx0 + 2];
-
             if (
-                Math.abs(r0 - SYNC_HEADER_0.r) <= tolerance &&
-                Math.abs(g0 - SYNC_HEADER_0.g) <= tolerance &&
-                Math.abs(b0 - SYNC_HEADER_0.b) <= tolerance
+                !matchesSyncAt(bgra, idx0, SYNC_HEADER_0, tolerance) ||
+                !matchesSyncAt(bgra, idx0 + 4, SYNC_HEADER_1, tolerance)
             ) {
-                const idx1 = idx0 + 4;
-                const b1 = bgra[idx1];
-                const g1 = bgra[idx1 + 1];
-                const r1 = bgra[idx1 + 2];
+                continue;
+            }
 
-                if (
-                    Math.abs(r1 - SYNC_HEADER_1.r) <= tolerance &&
-                    Math.abs(g1 - SYNC_HEADER_1.g) <= tolerance &&
-                    Math.abs(b1 - SYNC_HEADER_1.b) <= tolerance
-                ) {
-                    const slots: DecodedSlotTelemetry[] = new Array(MAX_ACTION_SLOTS);
-                    for (let s = 1; s <= MAX_ACTION_SLOTS; s++) {
-                        const offsetA = idx0 + (2 + (s - 1) * 2) * 4;
-                        const offsetB = offsetA + 4;
-
-                        const pixelA: RGBPixel = {
-                            r: bgra[offsetA + 2],
-                            g: bgra[offsetA + 1],
-                            b: bgra[offsetA],
-                        };
-                        const pixelB: RGBPixel = {
-                            r: bgra[offsetB + 2],
-                            g: bgra[offsetB + 1],
-                            b: bgra[offsetB],
-                        };
-                        slots[s - 1] = decodeSlotPixels(s, pixelA, pixelB);
-                    }
-
-                    // Check Row 1 (immediately below Row 0) for sub-second floating-point cooldown progress (0.0..1.0)
-                    const maxProgressRowY = Math.min(height - 1, y + 3);
-                    for (let progY = y + 1; progY <= maxProgressRowY; progY++) {
-                        const progRowIdx0 = (progY * width + x) * 4;
-                        const pr0 = bgra[progRowIdx0 + 2];
-                        const pg0 = bgra[progRowIdx0 + 1];
-                        const pb0 = bgra[progRowIdx0];
-
-                        const progRowIdx1 = progRowIdx0 + 4;
-                        const pr1 = bgra[progRowIdx1 + 2];
-                        const pg1 = bgra[progRowIdx1 + 1];
-                        const pb1 = bgra[progRowIdx1];
-
-                        if (
-                            Math.abs(pr0 - SYNC_HEADER_0.r) <= tolerance &&
-                            Math.abs(pg0 - SYNC_HEADER_0.g) <= tolerance &&
-                            Math.abs(pb0 - SYNC_HEADER_0.b) <= tolerance &&
-                            Math.abs(pr1 - SYNC_HEADER_ROW1.r) <= tolerance &&
-                            Math.abs(pg1 - SYNC_HEADER_ROW1.g) <= tolerance &&
-                            Math.abs(pb1 - SYNC_HEADER_ROW1.b) <= tolerance
-                        ) {
-                            for (let s = 1; s <= MAX_ACTION_SLOTS; s++) {
-                                const slotEntry = slots[s - 1];
-                                if (!slotEntry.hasAction) {
-                                    slotEntry.cooldownProgress = 0;
-                                    continue;
-                                }
-
-                                const progOffsetA = progRowIdx0 + (2 + (s - 1) * 2) * 4;
-                                const progOffsetB = progOffsetA + 4;
-
-                                // Row 1 Pixel B Green encodes full 8-bit stacks (0..255) regardless of cooldown state.
-                                slotEntry.stacks = clampByte(bgra[progOffsetB + 1]);
-
-                                if (slotEntry.cooldown <= 0 && !slotEntry.onCooldown) {
-                                    slotEntry.cooldownProgress = 0;
-                                    continue;
-                                }
-
-                                const pHigh = bgra[progOffsetA + 2];
-                                const pLow = bgra[progOffsetA + 1];
-                                const durByte = bgra[progOffsetA];
-                                const directFloatByte = bgra[progOffsetB + 2];
-
-                                const prog16 = ((pHigh << 8) | pLow) / 65535;
-                                const prog8 = directFloatByte / 255;
-                                const resolvedProgress = prog16 > 0 ? prog16 : prog8;
-
-                                if (resolvedProgress > 0) {
-                                    slotEntry.cooldownProgress = Math.min(1.0, Math.max(0.0, resolvedProgress));
-                                }
-                                if (durByte > 0) {
-                                    slotEntry.cooldownTotalDuration = decodeCooldownByte(durByte);
-                                }
-                            }
-                            break;
-                        }
-                    }
-
-                    return { slots, syncX: x, syncY: y };
+            // If x+241 carries the Protocol v2 End-Sync marker (even with loose tolerance),
+            // this strip came from a v2 addon whose payload failed checksum/color validation.
+            if (x + TELEMETRY_STRIP_WIDTH_V2 <= width) {
+                if (matchesSyncAt(bgra, idx0 + 241 * 4, SYNC_END_ROW0, 8)) {
+                    continue;
                 }
+                if (y + 1 < height) {
+                    const r1End = ((y + 1) * width + x + 241) * 4;
+                    if (matchesSyncAt(bgra, r1End, SYNC_END_ROW1, 8)) {
+                        continue;
+                    }
+                }
+            }
+
+            // Case A: Legacy v1.0.2/v1.0.3 (2-row strip with Row 1 start sync, no End-Sync at 241)
+            let hasRow1Sync = false;
+            const maxProgressRowY = Math.min(height - 1, y + 3);
+            for (let progY = y + 1; progY <= maxProgressRowY; progY++) {
+                const progRowIdx0 = (progY * width + x) * 4;
+                if (
+                    matchesSyncAt(bgra, progRowIdx0, SYNC_HEADER_0, tolerance) &&
+                    matchesSyncAt(bgra, progRowIdx0 + 4, SYNC_HEADER_ROW1, tolerance)
+                ) {
+                    hasRow1Sync = true;
+                    break;
+                }
+            }
+            if (hasRow1Sync) {
+                return { syncX: x, syncY: y };
+            }
+
+            // Case B: Legacy v1.0.0/v1.0.1 (single-row 234x1 strip): slots 1..4 carry distinct keyPoolIndex bytes 1..174
+            const seenPoolBytes = new Set<number>();
+            let plausiblePools = true;
+            for (let s = 1; s <= 4; s++) {
+                const slotBOff = idx0 + (2 + (s - 1) * 2 + 1) * 4;
+                const poolByte = bgra[slotBOff];
+                if (poolByte < 1 || poolByte > MAX_CANDIDATE_POOL_SIZE || seenPoolBytes.has(poolByte)) {
+                    plausiblePools = false;
+                    break;
+                }
+                seenPoolBytes.add(poolByte);
+            }
+            if (plausiblePools) {
+                return { syncX: x, syncY: y };
             }
         }
     }
 
     return null;
+}
+
+/**
+ * Unified telemetry scanner: tries strict Protocol v2 decoding first and falls back to
+ * legacy v1 header detection solely to warn users when an outdated v1 addon is running.
+ */
+export function scanBgraBufferWithStatus(
+    bgra: Uint8Array | Buffer,
+    width: number,
+    height: number,
+    tolerance = 4,
+): TelemetryScanResult {
+    const v2Frame = scanAndDecodeBgraBuffer(bgra, width, height, tolerance);
+    if (v2Frame) {
+        return {
+            status: "v2",
+            frame: v2Frame,
+            legacyV1Detected: false,
+        };
+    }
+
+    const legacy = detectLegacyV1Header(bgra, width, height, Math.min(2, tolerance));
+    if (legacy) {
+        return {
+            status: "legacy_v1",
+            frame: null,
+            legacyV1Detected: true,
+            legacySyncX: legacy.syncX,
+            legacySyncY: legacy.syncY,
+        };
+    }
+
+    return {
+        status: "none",
+        frame: null,
+        legacyV1Detected: false,
+    };
 }

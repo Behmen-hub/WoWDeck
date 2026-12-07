@@ -2,10 +2,13 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { decodeBlp2ToPng, isBlp2Buffer } from "./blp-decoder.js";
 import { LocalCascReader, type WowInstallInfo } from "./casc-reader.js";
-import type { DecodedSlotTelemetry } from "./telemetry-decoder.js";
+import type { DecodedSlotTelemetry, HearthstoneTelemetry } from "./telemetry-decoder.js";
+
+export const HEARTHSTONE_VIRTUAL_SLOT_ID = 1001;
+export const HEARTHSTONE_ICON_FILEDATA_ID = 134414;
 
 /**
- * Known icon names for standard Pet/Stance FileDataIDs so they can be fetched
+ * Known icon names for standard Pet/Stance/Hearthstone FileDataIDs so they can be fetched
  * directly from Zamimg & Blizzard Render CDN without an extra HTML lookup step.
  */
 const KNOWN_ICON_NAMES: Readonly<Record<number, string>> = Object.freeze({
@@ -19,7 +22,11 @@ const KNOWN_ICON_NAMES: Readonly<Record<number, string>> = Object.freeze({
 	132110: "ability_defend", // PET_MODE_DEFENSIVE
 	132311: "ability_seal", // PET_MODE_PASSIVE
 	524348: "ability_hunter_pet_assist", // PET_MODE_ASSIST
+	134400: "inv_misc_questionmark", // Macro default #showtooltip '?' icon
+	134414: "inv_misc_rune_01", // Hearthstone (item:6948)
 });
+
+export type MacroRenderStatus = "ready" | "offline" | "not_found" | "unassigned";
 
 /**
  * Fallback FileDataIDs if a primary FileDataID returns 404 on CDNs.
@@ -761,5 +768,204 @@ export class IconResolverAndRenderer {
 		}
 
 		return `<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" viewBox="0 0 144 144">${layers.join("")}</svg>`;
+	}
+
+	/**
+	 * Renders a crisp English warning key (144x144 QtSvg-compatible, no <filter> tags)
+	 * whenever an outdated Protocol v1 WoWDeckBridge addon is detected.
+	 */
+	public renderOutdatedAddonWarningSvgMarkup(): string {
+		const layers = [
+			`<rect x="0" y="0" width="144" height="144" rx="16" ry="16" fill="#2A0A0A"/>`,
+			`<rect x="4" y="4" width="136" height="136" rx="13" ry="13" fill="none" stroke="#EF4444" stroke-width="6"/>`,
+			`<polygon points="72,18 96,56 48,56" fill="#F59E0B" stroke="#FFFFFF" stroke-width="2" stroke-linejoin="round"/>`,
+			`<rect x="69.5" y="29" width="5" height="14" rx="2" fill="#1F1209"/>`,
+			`<circle cx="72" cy="49" r="3" fill="#1F1209"/>`,
+			`<text x="72" y="81" text-anchor="middle" font-family="Arial Black, sans-serif" font-size="22" font-weight="900" fill="#FFFFFF">UPDATE</text>`,
+			`<text x="72" y="106" text-anchor="middle" font-family="Arial Black, sans-serif" font-size="22" font-weight="900" fill="#F59E0B">ADDON</text>`,
+			`<text x="72" y="128" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#FCA5A5">CurseForge</text>`,
+		];
+		return `<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" viewBox="0 0 144 144">${layers.join("")}</svg>`;
+	}
+
+	public renderOutdatedAddonWarningSvgDataUri(): string {
+		return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(this.renderOutdatedAddonWarningSvgMarkup())}`;
+	}
+
+	/**
+	 * Computes deterministic render signature for the dedicated Hearthstone key.
+	 */
+	public computeHearthstoneRenderSignature(
+		hs: HearthstoneTelemetry | null,
+		isBound: boolean,
+	): string {
+		const hasIcon = this.memoryCache.has(HEARTHSTONE_ICON_FILEDATA_ID) ? 1 : 0;
+		if (!hs) {
+			return `hs:standby:${isBound ? 1 : 0}:${hasIcon}`;
+		}
+		const isOnCd =
+			hs.hasHearthstone &&
+			(hs.cooldown > 0 || hs.cooldownProgress > 0);
+		const progressKey = isOnCd
+			? this.getSmoothCooldownProgress(
+					HEARTHSTONE_VIRTUAL_SLOT_ID,
+					hs.cooldown,
+					hs.cooldownProgress,
+					hs.cooldownTotalDuration,
+				).toFixed(4)
+			: "0";
+		return `hs:${hs.hasHearthstone ? 1 : 0}:${hs.isUsable ? 1 : 0}:${hs.onCooldown ? 1 : 0}:${hs.cooldown}:${progressKey}:${isBound ? 1 : 0}:${hasIcon}`;
+	}
+
+	/**
+	 * Renders a 144x144 SVG for the Hearthstone key outside the action bars, including
+	 * radial cooldown sweep and minutes/seconds countdown matching slot buttons.
+	 */
+	public renderHearthstoneSvgMarkup(
+		hs: HearthstoneTelemetry | null,
+		iconDataUri: string | null,
+		isBound: boolean,
+	): string {
+		const layers: string[] = [];
+		layers.push(`<rect x="0" y="0" width="144" height="144" rx="16" ry="16" fill="#111622"/>`);
+
+		if (iconDataUri) {
+			layers.push(
+				`<image x="0" y="0" width="144" height="144" preserveAspectRatio="xMidYMid slice" href="${iconDataUri}"/>`,
+			);
+		} else {
+			// Crisp vector rune-stone fallback until CASC/CDN icon finishes resolving
+			layers.push(
+				`<rect x="6" y="6" width="132" height="132" rx="12" ry="12" fill="#182235" stroke="#38BDF8" stroke-opacity="0.45" stroke-width="3"/>`,
+				`<polygon points="72,22 108,48 98,108 46,108 36,48" fill="#475569" stroke="#94A3B8" stroke-width="3" stroke-linejoin="round"/>`,
+				`<path d="M 72 44 C 86 44 92 56 84 68 C 78 78 60 72 64 58 C 67 50 77 52 76 60 C 75 66 66 66 68 82" fill="none" stroke="#38BDF8" stroke-width="5" stroke-linecap="round"/>`,
+				`<text x="72" y="128" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#E2E8F0">HEARTHSTONE</text>`,
+			);
+		}
+
+		if (!hs || !hs.hasHearthstone) {
+			this.slotMaxCooldown.delete(HEARTHSTONE_VIRTUAL_SLOT_ID);
+			this.slotCooldownTrackers.delete(HEARTHSTONE_VIRTUAL_SLOT_ID);
+			layers.push(`<rect x="0" y="0" width="144" height="144" fill="#000000" fill-opacity="0.50" />`);
+		} else if (!hs.onCooldown && hs.cooldown <= 0) {
+			this.slotMaxCooldown.delete(HEARTHSTONE_VIRTUAL_SLOT_ID);
+			this.slotCooldownTrackers.delete(HEARTHSTONE_VIRTUAL_SLOT_ID);
+		}
+
+		if (hs && hs.hasHearthstone && (hs.cooldown > 0 || hs.cooldownProgress > 0)) {
+			const sweepPath = this.buildRadialCooldownSweepPath(
+				HEARTHSTONE_VIRTUAL_SLOT_ID,
+				hs.cooldown,
+				hs.cooldownProgress,
+				hs.cooldownTotalDuration,
+			);
+			if (sweepPath) {
+				layers.push(sweepPath);
+			}
+			if (hs.cooldown > 0) {
+				const cdText =
+					hs.cooldown >= 120
+						? `${Math.ceil(hs.cooldown / 60)}m`
+						: String(hs.cooldown);
+				const fontSize = cdText.length >= 4 ? 36 : cdText.length === 3 ? 40 : 46;
+				layers.push(
+					`<text x="72" y="74" text-anchor="middle" dominant-baseline="central" font-family="Arial Black, sans-serif" font-size="${fontSize}" font-weight="900" fill="#FFFFFF">${cdText}</text>`,
+				);
+			}
+		}
+
+		if (!isBound) {
+			layers.push(
+				`<circle cx="126" cy="18" r="7" fill="#F59E0B" stroke="#111318" stroke-width="2"/>`,
+			);
+		}
+
+		return `<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" viewBox="0 0 144 144">${layers.join("")}</svg>`;
+	}
+
+	public renderHearthstoneSvgDataUri(
+		hs: HearthstoneTelemetry | null,
+		isBound: boolean,
+	): string {
+		const resolvedIcon = this.memoryCache.get(HEARTHSTONE_ICON_FILEDATA_ID) ?? null;
+		const svg = this.renderHearthstoneSvgMarkup(hs, resolvedIcon, isBound);
+		return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+	}
+
+	public computeMacroRenderSignature(
+		iconFileDataId: number,
+		status: MacroRenderStatus,
+	): string {
+		const hasIcon =
+			status === "ready" &&
+			iconFileDataId > 0 &&
+			this.memoryCache.has(iconFileDataId)
+				? 1
+				: 0;
+		return `macro:${status}:${iconFileDataId}:${hasIcon}`;
+	}
+
+	/**
+	 * Renders a 144x144 QtSvg-safe SVG for a WDA_/WDC_ macro key:
+	 * when ready, renders ONLY the pure ingame icon without any text overlay or cooldown sweep;
+	 * when offline / not found / unassigned, shows a clean standby state.
+	 */
+	public renderMacroSvgMarkup(
+		iconDataUri: string | null,
+		status: MacroRenderStatus,
+	): string {
+		if (status === "ready" && iconDataUri) {
+			return [
+				`<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" viewBox="0 0 144 144">`,
+				`<rect x="0" y="0" width="144" height="144" rx="16" ry="16" fill="#111318"/>`,
+				`<image x="0" y="0" width="144" height="144" preserveAspectRatio="xMidYMid slice" href="${iconDataUri}"/>`,
+				`</svg>`,
+			].join("");
+		}
+
+		const layers: string[] = [
+			`<rect x="0" y="0" width="144" height="144" rx="16" ry="16" fill="#121620"/>`,
+		];
+
+		if (status === "ready") {
+			layers.push(
+				`<rect x="6" y="6" width="132" height="132" rx="12" ry="12" fill="none" stroke="#334155" stroke-width="3"/>`,
+				`<path d="M 46 34 L 98 34 Q 106 34 106 42 L 106 100 Q 106 108 98 108 L 46 108 Q 38 108 38 100 L 38 42 Q 38 34 46 34 Z" fill="none" stroke="#94A3B8" stroke-width="5"/>`,
+				`<line x1="52" y1="56" x2="92" y2="56" stroke="#94A3B8" stroke-width="5" stroke-linecap="round"/>`,
+				`<line x1="52" y1="74" x2="88" y2="74" stroke="#94A3B8" stroke-width="5" stroke-linecap="round"/>`,
+			);
+		} else {
+			const border =
+				status === "not_found" ? "#F59E0B" : "#334155";
+			const label =
+				status === "not_found"
+					? "NOT FOUND"
+					: status === "offline"
+						? "OFFLINE"
+						: "SELECT";
+			const labelColor =
+				status === "not_found" ? "#FBBF24" : "#94A3B8";
+			layers.push(
+				`<rect x="6" y="6" width="132" height="132" rx="12" ry="12" fill="none" stroke="${border}" stroke-opacity="0.65" stroke-width="3"/>`,
+				`<path d="M 48 30 L 96 30 Q 104 30 104 38 L 104 82 Q 104 90 96 90 L 48 90 Q 40 90 40 82 L 40 38 Q 40 30 48 30 Z" fill="none" stroke="${labelColor}" stroke-width="5"/>`,
+				`<line x1="54" y1="50" x2="90" y2="50" stroke="${labelColor}" stroke-width="5" stroke-linecap="round"/>`,
+				`<line x1="54" y1="68" x2="82" y2="68" stroke="${labelColor}" stroke-width="5" stroke-linecap="round"/>`,
+				`<text x="72" y="118" text-anchor="middle" font-family="Arial Black, sans-serif" font-size="16" font-weight="900" fill="${labelColor}">${label}</text>`,
+			);
+		}
+
+		return `<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" viewBox="0 0 144 144">${layers.join("")}</svg>`;
+	}
+
+	public renderMacroSvgDataUri(
+		iconFileDataId: number,
+		status: MacroRenderStatus,
+	): string {
+		const resolvedIcon =
+			status === "ready" && iconFileDataId > 0
+				? (this.memoryCache.get(iconFileDataId) ?? null)
+				: null;
+		const svg = this.renderMacroSvgMarkup(resolvedIcon, status);
+		return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 	}
 }
