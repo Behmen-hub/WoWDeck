@@ -9,8 +9,11 @@ import {
 	STATIC_ACTIONS,
 } from "../src/static-actions.js";
 import {
+	LEGACY_V1_CONFIRM_THRESHOLD,
 	MacroTelemetryAccumulator,
+	NONE_STATUS_MISS_THRESHOLD,
 	RotationBindingAccumulator,
+	WoWTelemetryManager,
 } from "../src/telemetry-manager.js";
 import {
 	CANDIDATE_KEY_POOL,
@@ -502,13 +505,20 @@ describe("WoWDeck 234-Pixel (116 Slots) Telemetry Protocol & 255-Key Zero-Collis
 			"Z",
 		]);
 
-		const luaPath = path.resolve(
+		const directLuaPath = path.resolve(
 			process.cwd(),
-			"..",
-			"wow-addon",
 			"WoWDeckBridgeForever",
 			"WoWDeckBridge.lua",
 		);
+		const luaPath = fs.existsSync(directLuaPath)
+			? directLuaPath
+			: path.resolve(
+					process.cwd(),
+					"..",
+					"wow-addon",
+					"WoWDeckBridgeForever",
+					"WoWDeckBridge.lua",
+				);
 		const luaSource = fs.readFileSync(luaPath, "utf-8");
 		expect(luaSource).toContain("local MAX_SLOTS = 116");
 		expect(luaSource).toContain("local TOTAL_PIXELS = 242");
@@ -1609,7 +1619,7 @@ describe("WoWDeck 234-Pixel (116 Slots) Telemetry Protocol & 255-Key Zero-Collis
 			Nodejs: { Version: string };
 			Actions: Array<{ UUID: string }>;
 		};
-		expect(manifest.Version).toBe("2.0.0.0");
+		expect(manifest.Version).toBe("2.0.1.0");
 		expect(manifest.SDKVersion).toBe(3);
 		expect(manifest.Software.MinimumVersion).toBe("7.1");
 		expect(manifest.Nodejs.Version).toBe("24");
@@ -1937,6 +1947,10 @@ describe("Etappe 3: Prefix Macros (WDA_ / WDC_), pure SVG, pure white icons, and
 			expect(lua).toContain("134400");
 			expect(lua).toContain("WoWDeckMacroBtn");
 			expect(lua).toContain("+ %d Macros");
+			expect(lua).toContain("local function UpdateTelemetry(advanceRotation)");
+			expect(lua).toContain("UpdateTelemetry(true)");
+			expect(lua).toContain("UpdateTelemetry(false)");
+			expect(lua).toContain("min(UPDATE_INTERVAL, elapsedAccumulator - UPDATE_INTERVAL)");
 			expect(lua).not.toContain("SetCVar");
 		}
 
@@ -1971,5 +1985,401 @@ describe("Etappe 3: Prefix Macros (WDA_ / WDC_), pure SVG, pure white icons, and
 			expect(pixels.whitePixels).toBeGreaterThan(0);
 			expect(pixels.nonWhitePixels).toBe(0);
 		}
+	});
+
+	it("preserves decoded macros across skipped part 0/1 frames and >42 repeated polls within real-time staleMs window", () => {
+		const acc = new MacroTelemetryAccumulator();
+		const m1 = {
+			macroSlot: 1,
+			scope: "account" as const,
+			name: "WDA_Interrupt",
+			iconFileDataId: 132357,
+			keyPoolIndex: 185,
+		};
+		const m1UpdatedIcon = {
+			...m1,
+			iconFileDataId: 135907,
+		};
+		const m2Other = {
+			macroSlot: 2,
+			scope: "account" as const,
+			name: "WDA_Other",
+			iconFileDataId: 134400,
+			keyPoolIndex: 186,
+		};
+
+		const f1P0 = scanAndDecodeBgraBuffer(
+			v2RowsToBgra(
+				encodeTelemetryStripV2({
+					clientType: "forever",
+					slots: [],
+					macroTotalCount: 5,
+					macroPacket: { macro: m1, part: 0, generationParity: 0 },
+				}),
+			),
+			TELEMETRY_STRIP_WIDTH_V2,
+			2,
+		)!;
+		const f1P1 = scanAndDecodeBgraBuffer(
+			v2RowsToBgra(
+				encodeTelemetryStripV2({
+					clientType: "forever",
+					slots: [],
+					macroTotalCount: 5,
+					macroPacket: { macro: m1, part: 1, generationParity: 0 },
+				}),
+			),
+			TELEMETRY_STRIP_WIDTH_V2,
+			2,
+		)!;
+		const f2P0 = scanAndDecodeBgraBuffer(
+			v2RowsToBgra(
+				encodeTelemetryStripV2({
+					clientType: "forever",
+					slots: [],
+					macroTotalCount: 5,
+					macroPacket: { macro: m2Other, part: 0, generationParity: 0 },
+				}),
+			),
+			TELEMETRY_STRIP_WIDTH_V2,
+			2,
+		)!;
+		const f1P0NewIcon = scanAndDecodeBgraBuffer(
+			v2RowsToBgra(
+				encodeTelemetryStripV2({
+					clientType: "forever",
+					slots: [],
+					macroTotalCount: 5,
+					macroPacket: { macro: m1UpdatedIcon, part: 0, generationParity: 1 },
+				}),
+			),
+			TELEMETRY_STRIP_WIDTH_V2,
+			2,
+		)!;
+
+		let t = 10_000;
+		acc.ingest(f1P0.macroPacket, 5, t);
+		t += 50;
+		acc.ingest(f1P1.macroPacket, 5, t);
+		expect(acc.getAllMacros()).toHaveLength(1);
+
+		// Simulate 50 consecutive polls (2500ms < 8000ms for macroTotalCount=5) with repeated/other frames & skipped m1 packets
+		for (let i = 0; i < 50; i++) {
+			t += 50;
+			acc.ingest(f2P0.macroPacket, 5, t);
+		}
+		expect(acc.getAllMacros()).toHaveLength(1);
+		expect(acc.getAllMacros()[0]?.iconFileDataId).toBe(132357);
+
+		// Valid part 0 for known slot refreshes liveness without mutating stored iconFileDataId before part 1 arrives
+		t += 1500; // total ~4000ms since last part 1
+		acc.ingest(f1P0NewIcon.macroPacket, 5, t);
+		expect(acc.getAllMacros()).toHaveLength(1);
+		expect(acc.getAllMacros()[0]?.iconFileDataId).toBe(132357);
+
+		// Another 6000ms later (< staleMs 8000ms since part 0 refresh) -> still alive
+		t += 6000;
+		acc.ingest(null, 5, t);
+		expect(acc.getAllMacros()).toHaveLength(1);
+
+		// After > staleMs (max(6000, 5*1000+3000) = 8000ms) without any valid packet -> pruned
+		t += 2100;
+		acc.ingest(null, 5, t);
+		expect(acc.getAllMacros()).toEqual([]);
+
+		// Re-populate two macros and confirm immediate shrink + zero-clear
+		const f2P1 = scanAndDecodeBgraBuffer(
+			v2RowsToBgra(
+				encodeTelemetryStripV2({
+					clientType: "forever",
+					slots: [],
+					macroTotalCount: 2,
+					macroPacket: { macro: m2Other, part: 1, generationParity: 0 },
+				}),
+			),
+			TELEMETRY_STRIP_WIDTH_V2,
+			2,
+		)!;
+		acc.ingest(f1P0.macroPacket, 2, t);
+		acc.ingest(f1P1.macroPacket, 2, t + 50);
+		acc.ingest(f2P0.macroPacket, 2, t + 100);
+		acc.ingest(f2P1.macroPacket, 2, t + 150);
+		expect(acc.getAllMacros().map((m) => m.macroSlot)).toEqual([1, 2]);
+
+		// slotKey > macroTotalCount shrinks immediately
+		acc.ingest(null, 1, t + 200);
+		expect(acc.getAllMacros().map((m) => m.macroSlot)).toEqual([1]);
+
+		// macroTotalCount === 0 clears immediately
+		acc.ingest(null, 0, t + 250);
+		expect(acc.getAllMacros()).toEqual([]);
+	});
+
+	it("preserves all 39 static RotationBindingAccumulator entries across >21 polls & skipped pages within real-time staleMs", () => {
+		const acc = new RotationBindingAccumulator();
+		const allPairs = STATIC_ACTIONS.map((a, idx) => ({
+			actionId: a.actionId,
+			keyPoolIndex: 117 + idx,
+		}));
+		const totalPages = Math.ceil(allPairs.length / 4);
+		expect(allPairs).toHaveLength(39);
+		expect(totalPages).toBe(10);
+
+		let t = 10_000;
+		for (let page = 0; page < totalPages; page++) {
+			acc.ingest(allPairs.slice(page * 4, page * 4 + 4), allPairs.length, t);
+			t += 50;
+		}
+		expect(acc.size()).toBe(39);
+
+		// Simulate 30 consecutive polls (> staleThreshold=21 legacy polls) refreshing only Pages 0..6,
+		// skipping Pages 7..9 (which hold Emotes 411..422 and Hearthstone 501) within < 9000ms
+		for (let poll = 0; poll < 30; poll++) {
+			const page = poll % 7;
+			t += 50;
+			acc.ingest(allPairs.slice(page * 4, page * 4 + 4), allPairs.length, t);
+		}
+		expect(acc.size()).toBe(39);
+		expect(acc.getPoolIndex(411)).toBeDefined();
+		expect(acc.getPoolIndex(501)).toBeDefined();
+
+		// At 6000ms since Pages 7..9 were last seen (< staleMs 9000ms) -> still alive
+		t += 4500;
+		acc.ingest(allPairs.slice(0, 4), allPairs.length, t);
+		expect(acc.getPoolIndex(411)).toBeDefined();
+		expect(acc.getPoolIndex(501)).toBeDefined();
+
+		// Advance beyond staleMs = max(6000, 10*600 + 3000) = 9000ms since Pages 7..9 were last seen,
+		// while continuing to refresh Page 0: Page 0 entries remain, stale unrefreshed Emote/HS entries prune.
+		t += 4600;
+		acc.ingest(allPairs.slice(0, 4), allPairs.length, t);
+		expect(acc.getPoolIndex(allPairs[0].actionId)).toBe(allPairs[0].keyPoolIndex);
+		expect(acc.getPoolIndex(411)).toBeUndefined();
+		expect(acc.getPoolIndex(501)).toBeUndefined();
+
+		// totalCount = 0 clears immediately
+		acc.ingest([], 0, t + 50);
+		expect(acc.size()).toBe(0);
+	});
+
+	it("tolerates transient status === 'none' frames before dropping telemetryActive, slots, and hearthstone", () => {
+		expect(NONE_STATUS_MISS_THRESHOLD).toBe(12);
+		expect(LEGACY_V1_CONFIRM_THRESHOLD).toBe(10);
+
+		const manager = new WoWTelemetryManager();
+		const macroObj = {
+			macroSlot: 1,
+			scope: "account" as const,
+			name: "WDA_Test",
+			iconFileDataId: 132357,
+			keyPoolIndex: 150,
+		};
+		const validV2 = scanBgraBufferWithStatus(
+			v2RowsToBgra(
+				encodeTelemetryStripV2({
+					clientType: "forever",
+					freeKeybinds: 80,
+					slots: [{ slot: 1, hasAction: true, fileDataId: 136048, keyPoolIndex: 1 }],
+					rotationTotalCount: 1,
+					rotationFrameIndex: 0,
+					rotationEntries: [{ actionId: 416, keyPoolIndex: 140 }],
+					macroTotalCount: 1,
+					macroPacket: { macro: macroObj, part: 0, generationParity: 0 },
+					hearthstone: {
+						hasHearthstone: true,
+						isUsable: true,
+						onCooldown: false,
+						cooldown: 0,
+						cooldownProgress: 0,
+					},
+				}),
+			),
+			TELEMETRY_STRIP_WIDTH_V2,
+			2,
+		);
+		const validV2Part1 = scanBgraBufferWithStatus(
+			v2RowsToBgra(
+				encodeTelemetryStripV2({
+					clientType: "forever",
+					freeKeybinds: 80,
+					slots: [{ slot: 1, hasAction: true, fileDataId: 136048, keyPoolIndex: 1 }],
+					rotationTotalCount: 1,
+					rotationFrameIndex: 0,
+					rotationEntries: [{ actionId: 416, keyPoolIndex: 140 }],
+					macroTotalCount: 1,
+					macroPacket: { macro: macroObj, part: 1, generationParity: 0 },
+					hearthstone: {
+						hasHearthstone: true,
+						isUsable: true,
+						onCooldown: false,
+						cooldown: 0,
+						cooldownProgress: 0,
+					},
+				}),
+			),
+			TELEMETRY_STRIP_WIDTH_V2,
+			2,
+		);
+		expect(validV2.status).toBe("v2");
+		expect(validV2Part1.status).toBe("v2");
+
+		const noneScan = {
+			status: "none" as const,
+			frame: null,
+			legacyV1Detected: false,
+		};
+
+		const legacyScan = {
+			status: "legacy_v1" as const,
+			frame: null,
+			legacyV1Detected: true,
+		};
+
+		manager.applyScanResult(validV2);
+		manager.applyScanResult(validV2Part1);
+		expect(manager.getSnapshot().telemetryActive).toBe(true);
+		expect(manager.getSnapshot().hearthstone?.hasHearthstone).toBe(true);
+		expect(manager.getSnapshot().staticPoolByActionId["416"]).toBe(140);
+		expect(manager.getSnapshot().macros).toHaveLength(1);
+
+		// Up to NONE_STATUS_MISS_THRESHOLD - 1 consecutive none scans keep active state intact
+		for (let i = 0; i < NONE_STATUS_MISS_THRESHOLD - 1; i++) {
+			manager.applyScanResult(noneScan);
+			const snap = manager.getSnapshot();
+			expect(snap.telemetryActive).toBe(true);
+			expect(snap.slots).not.toBeNull();
+			expect(snap.hearthstone?.hasHearthstone).toBe(true);
+		}
+
+		// Valid v2 resets miss counter
+		manager.applyScanResult(validV2);
+		for (let i = 0; i < NONE_STATUS_MISS_THRESHOLD - 1; i++) {
+			manager.applyScanResult(noneScan);
+			expect(manager.getSnapshot().telemetryActive).toBe(true);
+		}
+
+		// N-th consecutive none scan clears telemetryActive, slots, and hearthstone cleanly
+		manager.applyScanResult(noneScan);
+		const offlineSnap = manager.getSnapshot();
+		expect(offlineSnap.telemetryActive).toBe(false);
+		expect(offlineSnap.slots).toBeNull();
+		expect(offlineSnap.hearthstone).toBeNull();
+
+		// Re-activate v2 and verify LEGACY_V1_CONFIRM_THRESHOLD hysteresis protects accumulators
+		manager.applyScanResult(validV2);
+		for (let i = 0; i < LEGACY_V1_CONFIRM_THRESHOLD - 1; i++) {
+			manager.applyScanResult(legacyScan);
+			const snap = manager.getSnapshot();
+			expect(snap.legacyV1Detected).toBe(false);
+			expect(snap.telemetryActive).toBe(true);
+			expect(snap.staticPoolByActionId["416"]).toBe(140);
+			expect(snap.macros).toHaveLength(1);
+		}
+
+		// Valid v2 resets legacy_v1 counter
+		manager.applyScanResult(validV2);
+		for (let i = 0; i < LEGACY_V1_CONFIRM_THRESHOLD - 1; i++) {
+			manager.applyScanResult(legacyScan);
+			expect(manager.getSnapshot().legacyV1Detected).toBe(false);
+		}
+
+		// N-th consecutive legacy_v1 confirms legacy_v1 and clears both accumulators
+		manager.applyScanResult(legacyScan);
+		const legacySnap = manager.getSnapshot();
+		expect(legacySnap.legacyV1Detected).toBe(true);
+		expect(legacySnap.telemetryActive).toBe(false);
+		expect(legacySnap.staticPoolByActionId).toEqual({});
+		expect(legacySnap.macros).toEqual([]);
+	});
+
+	it("rejects scaled v2 End-Sync markers in x+225..260 and enforces legacy v1 pool limit 174 in Case B", () => {
+		const width = 360;
+		const height = 6;
+		const v1Slots = [{ slot: 1, hasAction: true, fileDataId: 136048, stacks: 3, keyPoolIndex: 1 }];
+		const v1Row0 = encodeTelemetryStrip(v1Slots);
+		const v1Row1 = encodeTelemetryRow1Strip(v1Slots);
+
+		// Scaled v2 frame: start sync intact at x=0, Row 0 & Row 1 End-Sync shifted to x+235 or x+248
+		for (const shiftedEndX of [235, 248]) {
+			const bgra = new Uint8Array(width * height * 4);
+			for (let x = 0; x < v1Row0.length; x++) {
+				const o0 = x * 4;
+				bgra[o0] = v1Row0[x].b;
+				bgra[o0 + 1] = v1Row0[x].g;
+				bgra[o0 + 2] = v1Row0[x].r;
+				bgra[o0 + 3] = 255;
+
+				const o1 = (width + x) * 4;
+				bgra[o1] = v1Row1[x].b;
+				bgra[o1 + 1] = v1Row1[x].g;
+				bgra[o1 + 2] = v1Row1[x].r;
+				bgra[o1 + 3] = 255;
+			}
+			const e0 = shiftedEndX * 4;
+			bgra[e0] = SYNC_END_ROW0.b;
+			bgra[e0 + 1] = SYNC_END_ROW0.g;
+			bgra[e0 + 2] = SYNC_END_ROW0.r;
+			bgra[e0 + 3] = 255;
+
+			const e1 = (width + shiftedEndX) * 4;
+			bgra[e1] = SYNC_END_ROW1.b;
+			bgra[e1 + 1] = SYNC_END_ROW1.g;
+			bgra[e1 + 2] = SYNC_END_ROW1.r;
+			bgra[e1 + 3] = 255;
+
+			expect(detectLegacyV1Header(bgra, width, height)).toBeNull();
+		}
+
+		// Case B: single-row strip with pool bytes 180..183 (> 174) must NOT trigger legacy_v1
+		const bgraOver174 = new Uint8Array(width * height * 4);
+		for (let x = 0; x < v1Row0.length; x++) {
+			const o0 = x * 4;
+			bgraOver174[o0] = v1Row0[x].b;
+			bgraOver174[o0 + 1] = v1Row0[x].g;
+			bgraOver174[o0 + 2] = v1Row0[x].r;
+			bgraOver174[o0 + 3] = 255;
+		}
+		for (let s = 1; s <= 4; s++) {
+			const slotBOff = (2 + (s - 1) * 2 + 1) * 4;
+			bgraOver174[slotBOff] = 179 + s; // 180..183
+		}
+		expect(detectLegacyV1Header(bgraOver174, width, height)).toBeNull();
+
+		// Case B: single-row strip with pool bytes 1..4 (<= 174) still detects legacy_v1
+		const bgraValidV1 = new Uint8Array(bgraOver174);
+		for (let s = 1; s <= 4; s++) {
+			const slotBOff = (2 + (s - 1) * 2 + 1) * 4;
+			bgraValidV1[slotBOff] = s;
+		}
+		expect(detectLegacyV1Header(bgraValidV1, width, height)).toEqual({ syncX: 0, syncY: 0 });
+	});
+
+	it("verifies both Lua addons define ROTATION_HOLD_TICKS = 3 to prevent Nyquist aliasing", () => {
+		const foreverLua = fs.readFileSync(
+			path.resolve(process.cwd(), "WoWDeckBridgeForever", "WoWDeckBridge.lua"),
+			"utf8",
+		);
+		const retailLua = fs.readFileSync(
+			path.resolve(process.cwd(), "WoWDeckBridgeRetail", "WoWDeckBridge.lua"),
+			"utf8",
+		);
+		for (const lua of [foreverLua, retailLua]) {
+			expect(lua).toContain("local ROTATION_HOLD_TICKS = 3");
+			expect(lua).toContain("if rotationHoldCounter >= ROTATION_HOLD_TICKS then");
+			expect(lua).toContain("if macroHoldCounter >= ROTATION_HOLD_TICKS then");
+		}
+	});
+
+	it("verifies Win32Helper uses Per-Monitor DPI awareness, ClientToScreen, IsIconic, and virtual-screen DC", () => {
+		const helperPath = path.resolve(process.cwd(), "src", "native", "Win32Helper.cs");
+		const source = fs.readFileSync(helperPath, "utf8");
+
+		expect(source).toContain("SetProcessDpiAwarenessContext");
+		expect(source).toContain("ClientToScreen(wowHwnd, ref clientOrigin)");
+		expect(source).toContain("IsIconic(");
+		expect(source).toContain("GetDC(IntPtr.Zero)");
+		expect(source).toContain("ReleaseDC(IntPtr.Zero, hdcScreen)");
+		expect(source).not.toContain("int originX = 0;");
+		expect(source).not.toContain("int originY = 0;");
 	});
 });

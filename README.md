@@ -1,18 +1,18 @@
 # WoWDeck (Stream Deck Plugin + WoW Addon)
 
-**Author:** Behmen | **Current Release:** `v2.0.0` (Addons `v2.0.0` / Plugin `2.0.0.0`) | **Target Clients:** World of Warcraft: Forever (Build `16001`) & World of Warcraft: Retail (`11.x / 12.x`)
+**Author:** Behmen | **Current Release:** `v2.0.1` (Addons `v2.0.1` / Plugin `2.0.1.0`) | **Target Clients:** World of Warcraft: Forever (Build `16001`) & World of Warcraft: Retail (`11.x / 12.x`)
 
 **WoWDeck** connects **World of Warcraft** with your **Elgato Stream Deck** in real time. It mirrors 116 action slots, 39 static utility actions (markers, group tools, world pings, interaction, emotes, dedicated Hearthstone), and up to 20 prefix-filtered in-game macros (`WDA_` / `WDC_`) directly onto your Stream Deck keys with zero manual keybind configuration.
 
 *Currently supported clients: **WoW: Forever (Build `16001`)** (`WoWDeckBridgeForever`) & **WoW: Retail (`11.x / 12.x`)** (`WoWDeckBridgeRetail`). Ports to other WoW clients (e.g., Classic Era) are created on request only.*
 
 > **⚠️ Mandatory Upgrade Notice (v1 → v2):**
-> **Both the Stream Deck Plugin (`v2.0.0.0`) and the WoW Addon (`WoWDeckBridgeForever` / `WoWDeckBridgeRetail` `v2.0.0`) must be updated together to `v2.0.0`.**
+> **Both the Stream Deck Plugin (`v2.0.1.0`) and the WoW Addon (`WoWDeckBridgeForever` / `WoWDeckBridgeRetail` `v2.0.1`) must be updated together for Protocol v2.**
 > Telemetry Protocol v2 (`242×2`) is not wire-compatible with v1 addons (`v1.0.0–v1.0.3`). If an outdated v1 addon is still running, all active Stream Deck keys automatically display an `UPDATE ADDON` warning icon and every Property Inspector displays a red CurseForge update banner.
 
 > **Installation Channels (Both Components Required):**
-> 1. **Elgato Stream Deck Plugin (`v2.0.0.0`)** – [Elgato Marketplace (Recommended – Automatic Updates)](https://marketplace.elgato.com/product/wowdeck-185b9a91-e085-475e-8c5a-4e22a2158a06) or manual `com.behmen.wowdeck_v2.0.0.streamDeckPlugin` download via [GitHub Releases](https://github.com/Behmen-hub/WoWDeck/releases/latest)
-> 2. **WoW In-Game Addon (`v2.0.0`)** (`WoWDeckBridgeForever_v2.0.0.zip` or `WoWDeckBridgeRetail_v2.0.0.zip`) – [CurseForge](https://www.curseforge.com/wow/addons/wowdeckbridge) or [GitHub Releases](https://github.com/Behmen-hub/WoWDeck/releases/latest)
+> 1. **Elgato Stream Deck Plugin (`v2.0.1.0`)** – [Elgato Marketplace (Recommended – Automatic Updates)](https://marketplace.elgato.com/product/wowdeck-185b9a91-e085-475e-8c5a-4e22a2158a06) or manual `com.behmen.wowdeck_v2.0.1.streamDeckPlugin` download via [GitHub Releases](https://github.com/Behmen-hub/WoWDeck/releases/latest)
+> 2. **WoW In-Game Addon (`v2.0.1`)** (`WoWDeckBridgeForever_v2.0.1.zip` or `WoWDeckBridgeRetail_v2.0.1.zip`) – [CurseForge](https://www.curseforge.com/wow/addons/wowdeckbridge) or [GitHub Releases](https://github.com/Behmen-hub/WoWDeck/releases/latest)
 >
 > *Note on Plugin Updates:* Because new plugin versions must pass Elgato's official review process, updates on the Elgato Marketplace can be delayed compared to CurseForge addon updates and immediate GitHub Releases.
 
@@ -67,13 +67,14 @@
 * **Renaming Macros:** Stream Deck saves the selected macro by name; if you rename a macro in WoW, you must re-select the new name in the **Macro** Property Inspector.
 * **Icon Rendering & `#showtooltip` Limitation:** Fixed macro icons and simple `#showtooltip` spell/item macros automatically display their resolved in-game icon without any text overlay. **Complex conditional macros** (for example `[@mouseover,help][harm]`) remain displayed as the `?` icon (`134400`) and do **not** provide live cooldown sweeps. If you need full dynamic conditional `#showtooltip` icons and cooldown timers, place the macro on **Action Bars 5–8** and use a regular **WoW Action Slot** key instead.
 
-### Graphics CVars Requirement
-* **Default Color Values Required:** WoWDeck requires exact unclipped 8-bit RGB values on the pixel strip (`contrast 50`, `brightness 50`, `gamma 1.0`).
+### Graphics CVars & HDR Requirement
+* **Default Color Values Required:** WoWDeck requires exact unclipped 8-bit RGB values on the pixel strip (`contrast 50`, `brightness 50`, `gamma 1.0`) and **HDR disabled** (including in-game HDR via **`/console HDROutput 0`**).
 * **`Panorama Forever` / `Config.wtf` Warning:** Graphics CVar addons such as **Panorama Forever** can write modified values (`contrast`, `brightness`, `gamma`) persistently into `Config.wtf`—and those values remain active even after disabling or uninstalling the addon. When non-default values are detected on login, WoWDeck shows a read-only warning dialog and chat reminder (it never overwrites your CVars automatically). Reset them in-game anytime via:
   ```text
   /console contrast 50
   /console brightness 50
   /console gamma 1
+  /console HDROutput 0
   ```
 
 ---
@@ -90,21 +91,21 @@
 
 > **Note for Users:** Do **not** download the raw source code from this repository. Install the plugin via the [Elgato Marketplace](https://marketplace.elgato.com/product/wowdeck-185b9a91-e085-475e-8c5a-4e22a2158a06) or use the ready-to-install packages from [GitHub Releases](https://github.com/Behmen-hub/WoWDeck/releases/latest).
 
-### Step 1: Install the WoW Addon (`WoWDeckBridgeForever` / `WoWDeckBridgeRetail` `v2.0.0`)
+### Step 1: Install the WoW Addon (`WoWDeckBridgeForever` / `WoWDeckBridgeRetail` `v2.0.1`)
 Install the matching addon via the [CurseForge App](https://www.curseforge.com/wow/addons/wowdeckbridge) or download it from [GitHub Releases](https://github.com/Behmen-hub/WoWDeck/releases/latest):
-* **Forever:** `WoWDeckBridgeForever_v2.0.0.zip` → Extract to `...\World of Warcraft\_forever_\Interface\AddOns\WoWDeckBridgeForever`
-* **Retail:** `WoWDeckBridgeRetail_v2.0.0.zip` → Extract to `...\World of Warcraft\_retail_\Interface\AddOns\WoWDeckBridgeRetail`
+* **Forever:** `WoWDeckBridgeForever_v2.0.1.zip` → Extract to `...\World of Warcraft\_forever_\Interface\AddOns\WoWDeckBridgeForever`
+* **Retail:** `WoWDeckBridgeRetail_v2.0.1.zip` → Extract to `...\World of Warcraft\_retail_\Interface\AddOns\WoWDeckBridgeRetail`
 
-### Step 2: Install the Stream Deck Plugin (`com.behmen.wowdeck` `v2.0.0.0`)
+### Step 2: Install the Stream Deck Plugin (`com.behmen.wowdeck` `v2.0.1.0`)
 * **Minimum Software Requirement:** **Elgato Stream Deck `7.1+`** (`SDKVersion: 3`, `Node.js 24+`).
 1. **Recommended:** Install **WoWDeck** directly from the [Elgato Marketplace](https://marketplace.elgato.com/product/wowdeck-185b9a91-e085-475e-8c5a-4e22a2158a06) for automatic updates. *(Note: Marketplace updates may be delayed compared to GitHub/CurseForge due to Elgato's review process.)*
-2. **Manual Alternative:** Download `com.behmen.wowdeck_v2.0.0.streamDeckPlugin` from [GitHub Releases](https://github.com/Behmen-hub/WoWDeck/releases/latest) and double-click the file to install it in the Elgato Stream Deck software. Works for both Forever and Retail.
+2. **Manual Alternative:** Download `com.behmen.wowdeck_v2.0.1.streamDeckPlugin` from [GitHub Releases](https://github.com/Behmen-hub/WoWDeck/releases/latest) and double-click the file to install it in the Elgato Stream Deck software. Works for both Forever and Retail.
 3. Drag any **WoWDeck** action (`WoW Action Slot`, `Markers & Group Tools`, `Interaction & Emotes`, `Hearthstone`, or `Macro`) onto a key.
 
-### Display Requirements
-* **Display Mode:** Must run in **Fullscreen (Windowed)** (borderless / maximized) mode. Classic floating windowed mode (with visible Windows title bar and borders) is not supported.
-* **Native 1:1 Resolution (`100%` Render Scale):** In-game resolution must match your primary monitor's native resolution at `100%` Render Scale and `100%` Windows DPI scaling (no upscaling/downscaling).
-* **No Overlays or Color Filters on `(0,0)`:** Ensure the top-left corner is not covered by overlays (Discord, GeForce Experience, FPS counters, top-bar addons) and keep HDR, Auto-HDR, GPU color filters, and in-game Contrast/Brightness/Gamma at defaults (`50` / `50` / `1.0`).
+### Display Requirements (`v2.0.1+`)
+* **Display Mode, Multi-Monitor & Spanning:** Supports **Fullscreen (Windowed) / Borderless**, **multi-monitor spanning**, **secondary monitors (including negative coordinates)**, and **classic windowed mode** via dynamic `HWND` / `ClientToScreen` / `GetDC(IntPtr.Zero)` detection with Per-Monitor DPI Awareness V2.
+* **Native 1:1 Resolution:** Keep WoW non-minimized with an in-game resolution matching your native monitor resolution 1:1 (**in-game Render Scale and in-game UI Scale do not matter**).
+* **No Overlays or Color Filters:** Ensure the top-left `242×2` pixels of the WoW client area are not physically covered by other windows or overlays (Discord, GeForce Experience, FPS counters, top-bar addons). Disable Windows HDR, Auto-HDR, GPU color filters, run **`/console HDROutput 0`** if in-game HDR is active, and keep Contrast/Brightness/Gamma at defaults (`50` / `50` / `1.0`).
 * **Administrator Privileges (Windows UIPI):** If WoW runs as Administrator, the Elgato Stream Deck software must also run as Administrator.
 
 ---
@@ -130,6 +131,10 @@ The Stream Deck plugin uses a lightweight native C# Windows helper to read the `
 ## Changelog
 *(Full detailed history is maintained in `Dokumentation/changelog.md`)*
 
+* **v2.0.1** *(Maintenance & Stability Release | Addons `v2.0.1` | Plugin `v2.0.1.0` | `2026-12-20`)*
+  * **Multi-Monitor, Spanning & Windowed Mode (`Win32Helper.cs`):** Dynamic `HWND` discovery, `ClientToScreen(wowHwnd, {0,0})`, virtual-screen `GetDC(IntPtr.Zero)`, and Per-Monitor DPI Awareness V2 enable secondary monitors (including negative coordinates), spanning, and windowed mode.
+  * **Rotation Anti-Aliasing & Focus/Resize Stability:** Added `ROTATION_HOLD_TICKS = 3` (`150ms` hold per static page / macro half-frame; Action Slots & Hearthstone remain at `50ms`), scaled real-time `staleMs` timeouts, `NONE_STATUS_MISS_THRESHOLD = 12` (`~750ms`), `LEGACY_V1_CONFIRM_THRESHOLD = 10` (`~625ms`), widened v2 End-Sync exclusion window (`x + 225..260`), and Case-B limit `174`.
+  * **Macro & Static Action Stability:** Real-time timestamps in `MacroTelemetryAccumulator` & `RotationBindingAccumulator`, `UpdateTelemetry(advanceRotation)` remainder preservation, `1500ms` UI debounce for `NOT FOUND` & `UNBOUND`, and `pendingIconResolve` guard in Hearthstone.
 * **v2.0.0** *(Major Release | Addons `v2.0.0` | Plugin `v2.0.0.0` | Stream Deck `7.1+` / `Node.js 24+` | `2026-12-07`)*
   * **Breaking Change (Protocol v2 `242×2`):** Synchronized update for both addons (`2.0.0`) and plugin (`2.0.0.0`); dual-row XOR checksums & end-sync markers, plus automatic `UPDATE ADDON` key warning and red Property Inspector banner when running an outdated v1 addon.
   * **Expanded 255-Key Dynamic Pool:** Grew from `174` to `255` safe bindings including `F1–F12` (excluding Windows system shortcuts) and `ALT-CTRL-SHIFT` combinations with AltGr protection (`F13–F24` excluded) and live `X / 255 free` telemetry in every Property Inspector.

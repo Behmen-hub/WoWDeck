@@ -26,13 +26,16 @@ namespace WoWDeckNative
         private static extern bool SetProcessDPIAware();
 
         [DllImport("user32.dll")]
-        private static extern IntPtr GetDesktopWindow();
-
-        [DllImport("user32.dll")]
-        private static extern IntPtr GetWindowDC(IntPtr hWnd);
+        private static extern IntPtr GetDC(IntPtr hWnd);
 
         [DllImport("user32.dll")]
         private static extern int ReleaseDC(IntPtr hWnd, IntPtr hDC);
+
+        [DllImport("user32.dll")]
+        private static extern bool ClientToScreen(IntPtr hWnd, ref POINT lpPoint);
+
+        [DllImport("user32.dll", CharSet = CharSet.Auto)]
+        private static extern int GetClassName(IntPtr hWnd, StringBuilder lpClassName, int nMaxCount);
 
         [DllImport("user32.dll", CharSet = CharSet.Auto)]
         private static extern IntPtr FindWindow(string lpClassName, string lpWindowName);
@@ -256,6 +259,13 @@ namespace WoWDeckNative
             public uint dwFlags;
             public uint time;
             public IntPtr dwExtraInfo;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct POINT
+        {
+            public int X;
+            public int Y;
         }
 
         [StructLayout(LayoutKind.Sequential)]
@@ -564,6 +574,17 @@ namespace WoWDeckNative
 
         private static IntPtr FindWoWWindow()
         {
+            IntPtr fg = GetForegroundWindow();
+            if (fg != IntPtr.Zero && IsWindowVisible(fg) && !IsIconic(fg))
+            {
+                StringBuilder classBuf = new StringBuilder(64);
+                int len = GetClassName(fg, classBuf, classBuf.Capacity);
+                if (len > 0 && string.Equals(classBuf.ToString(), "GxWindowClass", StringComparison.Ordinal))
+                {
+                    return fg;
+                }
+            }
+
             IntPtr hwnd = FindWindow("GxWindowClass", null);
             if (hwnd != IntPtr.Zero && IsWindowVisible(hwnd) && !IsIconic(hwnd))
             {
@@ -577,7 +598,7 @@ namespace WoWDeckNative
 
             try
             {
-                string[] procNames = new string[] { "Wow", "WowClassic", "WowForever", "Wow-64" };
+                string[] procNames = new string[] { "Wow", "WowClassic", "WowForever", "Wow-64", "WowB", "WowT" };
                 foreach (string name in procNames)
                 {
                     Process[] procs = Process.GetProcessesByName(name);
@@ -618,14 +639,27 @@ namespace WoWDeckNative
             if (height < 1) height = 1;
             if (height > 200) height = 200;
 
-            int originX = 0;
-            int originY = 0;
+            IntPtr wowHwnd = FindWoWWindow();
+            if (wowHwnd == IntPtr.Zero)
+            {
+                Console.WriteLine("{\"ok\":false,\"error\":\"WoW window not found or minimized\"}");
+                return;
+            }
 
-            IntPtr hDesktop = GetDesktopWindow();
-            IntPtr hdcScreen = GetWindowDC(hDesktop);
+            POINT clientOrigin = new POINT { X = 0, Y = 0 };
+            if (!ClientToScreen(wowHwnd, ref clientOrigin))
+            {
+                Console.WriteLine("{\"ok\":false,\"error\":\"ClientToScreen failed\"}");
+                return;
+            }
+
+            int originX = clientOrigin.X;
+            int originY = clientOrigin.Y;
+
+            IntPtr hdcScreen = GetDC(IntPtr.Zero);
             if (hdcScreen == IntPtr.Zero)
             {
-                Console.WriteLine("{\"ok\":false,\"error\":\"GetWindowDC failed\"}");
+                Console.WriteLine("{\"ok\":false,\"error\":\"GetDC failed\"}");
                 return;
             }
 
@@ -678,7 +712,7 @@ namespace WoWDeckNative
                 SelectObject(hdcMem, hOld);
                 DeleteObject(hBitmap);
                 DeleteDC(hdcMem);
-                ReleaseDC(hDesktop, hdcScreen);
+                ReleaseDC(IntPtr.Zero, hdcScreen);
             }
         }
 

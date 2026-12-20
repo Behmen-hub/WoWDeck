@@ -19782,16 +19782,24 @@ function detectLegacyV1Header(bgra, width, height, tolerance = 2) {
       if (!matchesSyncAt(bgra, idx0, SYNC_HEADER_0, tolerance) || !matchesSyncAt(bgra, idx0 + 4, SYNC_HEADER_1, tolerance)) {
         continue;
       }
-      if (x + TELEMETRY_STRIP_WIDTH_V2 <= width) {
-        if (matchesSyncAt(bgra, idx0 + 241 * 4, SYNC_END_ROW0, 8)) {
-          continue;
+      const endMinX = x + 225;
+      const endMaxX = Math.min(width - 1, x + 260);
+      let hasV2EndSync = false;
+      for (let ex = endMinX; ex <= endMaxX; ex++) {
+        if (matchesSyncAt(bgra, rowOffset + ex * 4, SYNC_END_ROW0, 8)) {
+          hasV2EndSync = true;
+          break;
         }
         if (y + 1 < height) {
-          const r1End = ((y + 1) * width + x + 241) * 4;
+          const r1End = ((y + 1) * width + ex) * 4;
           if (matchesSyncAt(bgra, r1End, SYNC_END_ROW1, 8)) {
-            continue;
+            hasV2EndSync = true;
+            break;
           }
         }
+      }
+      if (hasV2EndSync) {
+        continue;
       }
       let hasRow1Sync = false;
       const maxProgressRowY = Math.min(height - 1, y + 3);
@@ -19810,7 +19818,7 @@ function detectLegacyV1Header(bgra, width, height, tolerance = 2) {
       for (let s = 1; s <= 4; s++) {
         const slotBOff = idx0 + (2 + (s - 1) * 2 + 1) * 4;
         const poolByte = bgra[slotBOff];
-        if (poolByte < 1 || poolByte > MAX_CANDIDATE_POOL_SIZE || seenPoolBytes.has(poolByte)) {
+        if (poolByte < 1 || poolByte > 174 || seenPoolBytes.has(poolByte)) {
           plausiblePools = false;
           break;
         }
@@ -19850,6 +19858,7 @@ function scanBgraBufferWithStatus(bgra, width, height, tolerance = 4) {
 }
 
 // src/actions/base-static-action.ts
+var UNBOUND_DEBOUNCE_MS = 1500;
 var BaseStaticAction = class extends SingletonAction {
   manager;
   defaultActionId;
@@ -19857,6 +19866,8 @@ var BaseStaticAction = class extends SingletonAction {
   listenerKey;
   actionSettings = /* @__PURE__ */ new Map();
   lastRenderSignatures = /* @__PURE__ */ new Map();
+  lastBoundActionByItemId = /* @__PURE__ */ new Map();
+  unboundSinceByItemId = /* @__PURE__ */ new Map();
   lastPiSignature = "";
   constructor(manager, pluginAction, defaultActionId) {
     super();
@@ -19878,6 +19889,8 @@ var BaseStaticAction = class extends SingletonAction {
     const actionId = this.parseActionId(ev.payload.settings);
     this.actionSettings.set(ev.action.id, actionId);
     this.lastRenderSignatures.delete(ev.action.id);
+    this.lastBoundActionByItemId.delete(ev.action.id);
+    this.unboundSinceByItemId.delete(ev.action.id);
     if (ev.payload.settings?.actionId === void 0) {
       await ev.action.setSettings({ actionId });
     }
@@ -19890,6 +19903,8 @@ var BaseStaticAction = class extends SingletonAction {
   onWillDisappear(ev) {
     this.actionSettings.delete(ev.action.id);
     this.lastRenderSignatures.delete(ev.action.id);
+    this.lastBoundActionByItemId.delete(ev.action.id);
+    this.unboundSinceByItemId.delete(ev.action.id);
     if (this.actionSettings.size === 0) {
       this.manager.unsubscribe(this.listenerKey);
     }
@@ -19898,6 +19913,8 @@ var BaseStaticAction = class extends SingletonAction {
     const actionId = this.parseActionId(ev.payload.settings);
     this.actionSettings.set(ev.action.id, actionId);
     this.lastRenderSignatures.delete(ev.action.id);
+    this.lastBoundActionByItemId.delete(ev.action.id);
+    this.unboundSinceByItemId.delete(ev.action.id);
     await this.renderActionItem(ev.action, actionId, this.manager.getSnapshot());
     await this.pushStateToPropertyInspector(true, actionId);
   }
@@ -19932,8 +19949,31 @@ var BaseStaticAction = class extends SingletonAction {
       await this.renderActionItem(actionItem, actionId, snapshot);
     }
   }
+  resolveDebouncedBoundState(actionItemId, actionId, rawIsBound, nowMs = Date.now()) {
+    if (rawIsBound) {
+      this.lastBoundActionByItemId.set(actionItemId, actionId);
+      this.unboundSinceByItemId.delete(actionItemId);
+      return true;
+    }
+    if (this.lastBoundActionByItemId.get(actionItemId) === actionId) {
+      let unboundSince = this.unboundSinceByItemId.get(actionItemId);
+      if (unboundSince === void 0) {
+        unboundSince = nowMs;
+        this.unboundSinceByItemId.set(actionItemId, unboundSince);
+      }
+      if (nowMs - unboundSince < UNBOUND_DEBOUNCE_MS) {
+        return true;
+      }
+      this.lastBoundActionByItemId.delete(actionItemId);
+      this.unboundSinceByItemId.delete(actionItemId);
+      return false;
+    }
+    this.unboundSinceByItemId.delete(actionItemId);
+    return false;
+  }
   async renderActionItem(actionItem, actionId, snapshot) {
     if (snapshot.legacyV1Detected) {
+      this.unboundSinceByItemId.delete(actionItem.id);
       const warnSig = "legacy-v1-warning";
       if (this.lastRenderSignatures.get(actionItem.id) === warnSig) {
         return;
@@ -19946,7 +19986,12 @@ var BaseStaticAction = class extends SingletonAction {
       return;
     }
     const poolIndex = snapshot.staticPoolByActionId[String(actionId)];
-    const isBound = Boolean(poolIndex && poolIndex >= 1);
+    const rawIsBound = Boolean(poolIndex && poolIndex >= 1);
+    const isBound = this.resolveDebouncedBoundState(
+      actionItem.id,
+      actionId,
+      rawIsBound
+    );
     const sig = `static:${actionId}:${isBound ? 1 : 0}`;
     if (this.lastRenderSignatures.get(actionItem.id) === sig) {
       return;
@@ -20026,12 +20071,31 @@ __runInitializers(_init, 1, WoWGroupToolsAction);
 var _WoWHearthstoneAction_decorators, _init2, _a2;
 _WoWHearthstoneAction_decorators = [action({ UUID: "com.behmen.wowdeck.hearthstone" })];
 var WoWHearthstoneAction = class extends (_a2 = BaseStaticAction) {
-  iconResolveTriggered = false;
+  pendingIconResolve = false;
   constructor(manager) {
     super(manager, "hearthstone", HEARTHSTONE_ACTION_ID);
   }
+  triggerIconResolve() {
+    if (this.pendingIconResolve || !this.manager.renderer.canAttemptResolve(HEARTHSTONE_ICON_FILEDATA_ID)) {
+      return;
+    }
+    this.pendingIconResolve = true;
+    void this.manager.renderer.resolveIconDataUri(HEARTHSTONE_ICON_FILEDATA_ID).then(async (uri) => {
+      if (!uri) {
+        return;
+      }
+      const snapshot = this.manager.getSnapshot();
+      for (const item of this.actions) {
+        this.lastRenderSignatures.delete(item.id);
+        await this.renderActionItem(item, HEARTHSTONE_ACTION_ID, snapshot);
+      }
+    }).finally(() => {
+      this.pendingIconResolve = false;
+    });
+  }
   async renderActionItem(actionItem, _actionId, snapshot) {
     if (snapshot.legacyV1Detected) {
+      this.unboundSinceByItemId.delete(actionItem.id);
       const warnSig = "legacy-v1-warning";
       if (this.lastRenderSignatures.get(actionItem.id) === warnSig) {
         return;
@@ -20043,16 +20107,14 @@ var WoWHearthstoneAction = class extends (_a2 = BaseStaticAction) {
       await actionItem.setTitle("");
       return;
     }
-    if (!this.iconResolveTriggered && this.manager.renderer.canAttemptResolve(HEARTHSTONE_ICON_FILEDATA_ID)) {
-      this.iconResolveTriggered = true;
-      void this.manager.renderer.resolveIconDataUri(HEARTHSTONE_ICON_FILEDATA_ID).then((uri) => {
-        if (uri) {
-          this.lastRenderSignatures.delete(actionItem.id);
-        }
-      });
-    }
+    this.triggerIconResolve();
     const poolIndex = snapshot.staticPoolByActionId[String(HEARTHSTONE_ACTION_ID)];
-    const isBound = Boolean(poolIndex && poolIndex >= 1);
+    const rawIsBound = Boolean(poolIndex && poolIndex >= 1);
+    const isBound = this.resolveDebouncedBoundState(
+      actionItem.id,
+      HEARTHSTONE_ACTION_ID,
+      rawIsBound
+    );
     const sig = this.manager.renderer.computeHearthstoneRenderSignature(
       snapshot.hearthstone,
       isBound
@@ -20087,6 +20149,7 @@ WoWInteractionAction = __decorateElement(_init3, 0, "WoWInteractionAction", _WoW
 __runInitializers(_init3, 1, WoWInteractionAction);
 
 // src/actions/macro-action.ts
+var NOT_FOUND_DEBOUNCE_MS = 1500;
 var _WoWMacroAction_decorators, _init4, _a4;
 _WoWMacroAction_decorators = [action({ UUID: "com.behmen.wowdeck.macro" })];
 var WoWMacroAction = class extends (_a4 = SingletonAction) {
@@ -20095,6 +20158,8 @@ var WoWMacroAction = class extends (_a4 = SingletonAction) {
   selectedMacroByActionId = /* @__PURE__ */ new Map();
   lastRenderSignatures = /* @__PURE__ */ new Map();
   pendingIconResolves = /* @__PURE__ */ new Set();
+  lastReadyIconByActionId = /* @__PURE__ */ new Map();
+  missingSinceByActionId = /* @__PURE__ */ new Map();
   lastPiSignature = "";
   constructor(manager) {
     super();
@@ -20107,6 +20172,8 @@ var WoWMacroAction = class extends (_a4 = SingletonAction) {
     const macroName = this.normalizeMacroName(ev.payload.settings);
     this.selectedMacroByActionId.set(ev.action.id, macroName);
     this.lastRenderSignatures.delete(ev.action.id);
+    this.lastReadyIconByActionId.delete(ev.action.id);
+    this.missingSinceByActionId.delete(ev.action.id);
     this.manager.subscribe(
       this.listenerKey,
       (snapshot) => this.onTelemetrySnapshot(snapshot)
@@ -20116,6 +20183,8 @@ var WoWMacroAction = class extends (_a4 = SingletonAction) {
   onWillDisappear(ev) {
     this.selectedMacroByActionId.delete(ev.action.id);
     this.lastRenderSignatures.delete(ev.action.id);
+    this.lastReadyIconByActionId.delete(ev.action.id);
+    this.missingSinceByActionId.delete(ev.action.id);
     if (this.selectedMacroByActionId.size === 0) {
       this.manager.unsubscribe(this.listenerKey);
     }
@@ -20124,6 +20193,8 @@ var WoWMacroAction = class extends (_a4 = SingletonAction) {
     const macroName = this.normalizeMacroName(ev.payload.settings);
     this.selectedMacroByActionId.set(ev.action.id, macroName);
     this.lastRenderSignatures.delete(ev.action.id);
+    this.lastReadyIconByActionId.delete(ev.action.id);
+    this.missingSinceByActionId.delete(ev.action.id);
     await this.renderActionItem(ev.action, macroName, this.manager.getSnapshot());
     await this.pushStateToPropertyInspector(true, macroName);
   }
@@ -20183,6 +20254,7 @@ var WoWMacroAction = class extends (_a4 = SingletonAction) {
   }
   async renderActionItem(actionItem, macroName, snapshot) {
     if (snapshot.legacyV1Detected) {
+      this.missingSinceByActionId.delete(actionItem.id);
       const warnSig = "legacy-v1-warning";
       if (this.lastRenderSignatures.get(actionItem.id) === warnSig) {
         return;
@@ -20196,17 +20268,46 @@ var WoWMacroAction = class extends (_a4 = SingletonAction) {
     let status;
     let iconFileDataId = 0;
     if (!macroName) {
+      this.lastReadyIconByActionId.delete(actionItem.id);
+      this.missingSinceByActionId.delete(actionItem.id);
       status = "unassigned";
     } else if (!snapshot.telemetryActive) {
+      this.lastReadyIconByActionId.delete(actionItem.id);
+      this.missingSinceByActionId.delete(actionItem.id);
       status = "offline";
     } else {
       const found = snapshot.macros.find((m) => m.name === macroName);
       if (found) {
         status = "ready";
         iconFileDataId = found.iconFileDataId > 0 ? found.iconFileDataId : MACRO_QUESTION_MARK_ICON_ID;
+        this.missingSinceByActionId.delete(actionItem.id);
+        this.lastReadyIconByActionId.set(actionItem.id, {
+          macroName,
+          iconFileDataId
+        });
         this.triggerIconResolve(iconFileDataId);
       } else {
-        status = "not_found";
+        const prevReady = this.lastReadyIconByActionId.get(actionItem.id);
+        if (prevReady && prevReady.macroName === macroName) {
+          const now = Date.now();
+          let missingSince = this.missingSinceByActionId.get(actionItem.id);
+          if (missingSince === void 0) {
+            missingSince = now;
+            this.missingSinceByActionId.set(actionItem.id, missingSince);
+          }
+          if (now - missingSince < NOT_FOUND_DEBOUNCE_MS) {
+            status = "ready";
+            iconFileDataId = prevReady.iconFileDataId;
+          } else {
+            this.lastReadyIconByActionId.delete(actionItem.id);
+            this.missingSinceByActionId.delete(actionItem.id);
+            status = "not_found";
+          }
+        } else {
+          this.lastReadyIconByActionId.delete(actionItem.id);
+          this.missingSinceByActionId.delete(actionItem.id);
+          status = "not_found";
+        }
       }
     }
     const sig = this.manager.renderer.computeMacroRenderSignature(
@@ -20650,15 +20751,13 @@ var Win32TelemetryBridge = class {
 var RotationBindingAccumulator = class {
   bindings = /* @__PURE__ */ new Map();
   // actionId -> poolIndex
-  lastSeenFrame = /* @__PURE__ */ new Map();
-  // actionId -> logical frame counter
-  logicalFrameCounter = 0;
-  ingest(entries, totalCount) {
-    this.logicalFrameCounter++;
+  lastSeenAt = /* @__PURE__ */ new Map();
+  // actionId -> timestamp (ms)
+  ingest(entries, totalCount, nowMs = Date.now()) {
     if (totalCount <= 0) {
-      if (this.bindings.size > 0) {
+      if (this.bindings.size > 0 || this.lastSeenAt.size > 0) {
         this.bindings.clear();
-        this.lastSeenFrame.clear();
+        this.lastSeenAt.clear();
       }
       return;
     }
@@ -20666,7 +20765,7 @@ var RotationBindingAccumulator = class {
       for (const entry of entries) {
         if (entry.actionId > 0 && entry.keyPoolIndex >= 1 && entry.keyPoolIndex <= MAX_CANDIDATE_POOL_SIZE) {
           this.bindings.set(entry.actionId, entry.keyPoolIndex);
-          this.lastSeenFrame.set(entry.actionId, this.logicalFrameCounter);
+          this.lastSeenAt.set(entry.actionId, nowMs);
         }
       }
     }
@@ -20674,11 +20773,11 @@ var RotationBindingAccumulator = class {
       1,
       Math.ceil(totalCount / TELEMETRY_ROTATION_SLOTS_PER_FRAME)
     );
-    const staleThreshold = pageCount * 2 + 1;
-    for (const [actionId, seenFrame] of this.lastSeenFrame.entries()) {
-      if (this.logicalFrameCounter - seenFrame > staleThreshold) {
+    const staleMs = Math.max(6e3, pageCount * 600 + 3e3);
+    for (const [actionId, seenAt] of this.lastSeenAt.entries()) {
+      if (nowMs - seenAt > staleMs) {
         this.bindings.delete(actionId);
-        this.lastSeenFrame.delete(actionId);
+        this.lastSeenAt.delete(actionId);
       }
     }
   }
@@ -20697,42 +20796,43 @@ var RotationBindingAccumulator = class {
   }
   clear() {
     this.bindings.clear();
-    this.lastSeenFrame.clear();
-    this.logicalFrameCounter = 0;
+    this.lastSeenAt.clear();
   }
 };
 var MacroTelemetryAccumulator = class {
   pendingPart0 = /* @__PURE__ */ new Map();
   macros = /* @__PURE__ */ new Map();
-  lastSeenFrame = /* @__PURE__ */ new Map();
-  logicalFrameCounter = 0;
-  ingest(packet, macroTotalCount) {
-    this.logicalFrameCounter++;
+  lastSeenAt = /* @__PURE__ */ new Map();
+  ingest(packet, macroTotalCount, nowMs = Date.now()) {
     if (macroTotalCount <= 0) {
-      if (this.macros.size > 0 || this.pendingPart0.size > 0) {
+      if (this.macros.size > 0 || this.pendingPart0.size > 0 || this.lastSeenAt.size > 0) {
         this.macros.clear();
         this.pendingPart0.clear();
-        this.lastSeenFrame.clear();
+        this.lastSeenAt.clear();
       }
       return;
     }
     for (const slotKey of Array.from(this.macros.keys())) {
       if (slotKey > macroTotalCount) {
         this.macros.delete(slotKey);
-        this.lastSeenFrame.delete(slotKey);
+        this.lastSeenAt.delete(slotKey);
         this.pendingPart0.delete(slotKey);
       }
     }
     if (packet && packet.macroSlot >= 1 && packet.macroSlot <= macroTotalCount) {
       if (packet.part === 0) {
+        const iconFid = packet.iconFileDataId ?? 0;
         this.pendingPart0.set(packet.macroSlot, {
           generationParity: packet.generationParity,
           scope: packet.scope,
           keyPoolIndex: packet.keyPoolIndex,
           suffixByteLen: packet.suffixByteLen ?? 0,
-          iconFileDataId: packet.iconFileDataId ?? 0,
+          iconFileDataId: iconFid,
           first6Bytes: packet.chunkBytes.slice(0, 6)
         });
+        if (this.macros.has(packet.macroSlot) && packet.keyPoolIndex >= 1 && packet.keyPoolIndex <= MAX_CANDIDATE_POOL_SIZE && iconFid > 0) {
+          this.lastSeenAt.set(packet.macroSlot, nowMs);
+        }
       } else {
         const p0 = this.pendingPart0.get(packet.macroSlot);
         if (p0 && p0.generationParity === packet.generationParity && p0.scope === packet.scope && p0.keyPoolIndex === packet.keyPoolIndex) {
@@ -20747,16 +20847,16 @@ var MacroTelemetryAccumulator = class {
             iconFileDataId: p0.iconFileDataId,
             keyPoolIndex: packet.keyPoolIndex
           });
-          this.lastSeenFrame.set(packet.macroSlot, this.logicalFrameCounter);
+          this.lastSeenAt.set(packet.macroSlot, nowMs);
           this.pendingPart0.delete(packet.macroSlot);
         }
       }
     }
-    const staleThreshold = Math.max(6, macroTotalCount * 4 + 2);
-    for (const [slotKey, seenFrame] of this.lastSeenFrame.entries()) {
-      if (this.logicalFrameCounter - seenFrame > staleThreshold) {
+    const staleMs = Math.max(6e3, macroTotalCount * 1e3 + 3e3);
+    for (const [slotKey, seenAt] of this.lastSeenAt.entries()) {
+      if (nowMs - seenAt > staleMs) {
         this.macros.delete(slotKey);
-        this.lastSeenFrame.delete(slotKey);
+        this.lastSeenAt.delete(slotKey);
         this.pendingPart0.delete(slotKey);
       }
     }
@@ -20781,10 +20881,11 @@ var MacroTelemetryAccumulator = class {
   clear() {
     this.pendingPart0.clear();
     this.macros.clear();
-    this.lastSeenFrame.clear();
-    this.logicalFrameCounter = 0;
+    this.lastSeenAt.clear();
   }
 };
+var NONE_STATUS_MISS_THRESHOLD = 12;
+var LEGACY_V1_CONFIRM_THRESHOLD = 10;
 var WoWTelemetryManager = class {
   bridge;
   renderer;
@@ -20794,6 +20895,8 @@ var WoWTelemetryManager = class {
   macroAccumulator = new MacroTelemetryAccumulator();
   pollTimer = null;
   isPollingTick = false;
+  consecutiveNoneMisses = 0;
+  consecutiveLegacyV1Hits = 0;
   telemetryActive = false;
   legacyV1Detected = false;
   protocolVersion = null;
@@ -20879,38 +20982,37 @@ var WoWTelemetryManager = class {
     }
     return this.bridge.triggerKeyPoolIndex(poolIndex);
   }
-  async pollOnce() {
-    if (this.isPollingTick || this.listeners.size === 0) {
-      return;
-    }
-    this.isPollingTick = true;
-    try {
-      const scan = await this.bridge.captureAndScanTelemetry();
-      if (scan.status === "v2" && scan.frame) {
-        const frame = scan.frame;
-        this.telemetryActive = true;
-        this.legacyV1Detected = false;
-        this.latestSlots = frame.slots;
-        this.latestHearthstone = frame.hearthstone ?? null;
-        if (frame.meta) {
-          this.protocolVersion = frame.meta.protocolVersion;
-          this.clientType = frame.meta.clientType;
-          this.freeKeybinds = frame.meta.freeKeybinds;
-          this.rotationAccumulator.ingest(
-            frame.rotationEntries,
-            frame.meta.rotationTotalCount
-          );
-        }
-        this.macroAccumulator.ingest(
-          frame.macroPacket,
-          frame.macroTotalCount ?? 0
+  applyScanResult(scan) {
+    if (scan.status === "v2" && scan.frame) {
+      const frame = scan.frame;
+      this.consecutiveNoneMisses = 0;
+      this.consecutiveLegacyV1Hits = 0;
+      this.telemetryActive = true;
+      this.legacyV1Detected = false;
+      this.latestSlots = frame.slots;
+      this.latestHearthstone = frame.hearthstone ?? null;
+      if (frame.meta) {
+        this.protocolVersion = frame.meta.protocolVersion;
+        this.clientType = frame.meta.clientType;
+        this.freeKeybinds = frame.meta.freeKeybinds;
+        this.rotationAccumulator.ingest(
+          frame.rotationEntries,
+          frame.meta.rotationTotalCount
         );
-        for (const st of frame.slots) {
-          if (st.keyPoolIndex >= 1 && st.keyPoolIndex <= MAX_CANDIDATE_POOL_SIZE) {
-            this.slotKeyPoolMap.set(st.slot, st.keyPoolIndex);
-          }
+      }
+      this.macroAccumulator.ingest(
+        frame.macroPacket,
+        frame.macroTotalCount ?? 0
+      );
+      for (const st of frame.slots) {
+        if (st.keyPoolIndex >= 1 && st.keyPoolIndex <= MAX_CANDIDATE_POOL_SIZE) {
+          this.slotKeyPoolMap.set(st.slot, st.keyPoolIndex);
         }
-      } else if (scan.status === "legacy_v1") {
+      }
+    } else if (scan.status === "legacy_v1") {
+      this.consecutiveNoneMisses = 0;
+      this.consecutiveLegacyV1Hits++;
+      if (this.consecutiveLegacyV1Hits >= LEGACY_V1_CONFIRM_THRESHOLD) {
         this.telemetryActive = false;
         this.legacyV1Detected = true;
         this.protocolVersion = 1;
@@ -20920,7 +21022,11 @@ var WoWTelemetryManager = class {
         this.latestHearthstone = null;
         this.rotationAccumulator.clear();
         this.macroAccumulator.clear();
-      } else {
+      }
+    } else {
+      this.consecutiveLegacyV1Hits = 0;
+      this.consecutiveNoneMisses++;
+      if (!this.telemetryActive || this.consecutiveNoneMisses >= NONE_STATUS_MISS_THRESHOLD) {
         this.telemetryActive = false;
         this.legacyV1Detected = false;
         this.protocolVersion = null;
@@ -20929,6 +21035,16 @@ var WoWTelemetryManager = class {
         this.latestSlots = null;
         this.latestHearthstone = null;
       }
+    }
+  }
+  async pollOnce() {
+    if (this.isPollingTick || this.listeners.size === 0) {
+      return;
+    }
+    this.isPollingTick = true;
+    try {
+      const scan = await this.bridge.captureAndScanTelemetry();
+      this.applyScanResult(scan);
       const snapshot = this.getSnapshot();
       for (const listener of this.listeners.values()) {
         await listener(snapshot);

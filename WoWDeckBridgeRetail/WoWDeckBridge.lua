@@ -11,6 +11,7 @@ local PROTOCOL_VERSION = 2
 local CLIENT_FLAG = 1 -- 0 = Forever, 1 = Retail
 local ADDON_DISPLAY_NAME = "WoWDeckBridge Retail"
 local ROTATION_SLOTS_PER_FRAME = 4
+local ROTATION_HOLD_TICKS = 3 -- 150ms hold time per rotation page / macro half-frame (prevents Nyquist aliasing at ~62ms plugin polling)
 local HEARTHSTONE_ITEM_ID = 6948
 local MAX_PREFIX_MACROS = 20
 local QUESTION_MARK_ICON_ID = 134400
@@ -877,11 +878,13 @@ local lastAppliedUiHeight = 0
 local freePoolKeyCount = 0
 local rotationBindings = {}
 local rotationCursor = 0
+local rotationHoldCounter = 0
 local usedPoolKeyCount = 0
 local staticActionsBoundCount = 0
 local macroBindings = {}
 local macroBindingsBoundCount = 0
 local macroRotationStep = 0
+local macroHoldCounter = 0
 local macroRevision = 0
 local cvarDiagnosticsChecked = false
 
@@ -1139,7 +1142,8 @@ end
 
 LayoutTelemetryPixels()
 
-local function UpdateTelemetry()
+local function UpdateTelemetry(advanceRotation)
+    local shouldAdvance = (advanceRotation ~= false)
     local curPhysW, curPhysH = GetPhysicalScreenSize()
     local curUiH = (UIParent and UIParent.GetHeight and SafeNumber(UIParent:GetHeight())) or 768
     if SafeNumber(curPhysH) ~= lastAppliedPhysHeight or SafeNumber(curPhysW) ~= lastAppliedPhysWidth or math.abs(curUiH - lastAppliedUiHeight) > 0.01 then
@@ -1266,7 +1270,13 @@ local function UpdateTelemetry()
     if rotTotal > 0 then
         local pageCount = max(1, ceil(rotTotal / ROTATION_SLOTS_PER_FRAME))
         rotFrameIdx = rotationCursor % pageCount
-        rotationCursor = (rotationCursor + 1) % pageCount
+        if shouldAdvance then
+            rotationHoldCounter = rotationHoldCounter + 1
+            if rotationHoldCounter >= ROTATION_HOLD_TICKS then
+                rotationHoldCounter = 0
+                rotationCursor = (rotationCursor + 1) % pageCount
+            end
+        end
     end
     local macroTotal = ClampByte(#macroBindings)
     pixels[235]:SetColorTexture(rotTotal / 255, rotFrameIdx / 255, macroTotal / 255, 1)
@@ -1315,9 +1325,17 @@ local function UpdateTelemetry()
         { 0, 0, 0 },
     }
     if macroTotal > 0 then
-        local macroIdx = floor(macroRotationStep / 2) + 1
-        local part = macroRotationStep % 2
-        macroRotationStep = (macroRotationStep + 1) % (macroTotal * 2)
+        local totalSteps = macroTotal * 2
+        local step = macroRotationStep % totalSteps
+        local macroIdx = floor(step / 2) + 1
+        local part = step % 2
+        if shouldAdvance then
+            macroHoldCounter = macroHoldCounter + 1
+            if macroHoldCounter >= ROTATION_HOLD_TICKS then
+                macroHoldCounter = 0
+                macroRotationStep = (step + 1) % totalSteps
+            end
+        end
 
         local m = macroBindings[macroIdx]
         if m and m.poolIndex and m.poolIndex > 0 then
@@ -1358,8 +1376,8 @@ local elapsedAccumulator = 0
 telemetryFrame:SetScript("OnUpdate", function(self, elapsed)
     elapsedAccumulator = elapsedAccumulator + SafeNumber(elapsed)
     if elapsedAccumulator >= UPDATE_INTERVAL then
-        elapsedAccumulator = 0
-        UpdateTelemetry()
+        elapsedAccumulator = min(UPDATE_INTERVAL, elapsedAccumulator - UPDATE_INTERVAL)
+        UpdateTelemetry(true)
     end
 end)
 
@@ -1965,7 +1983,7 @@ local function SafeReallocate()
         return false
     end
     local ok = AllocateDynamicZeroCollisionBindings()
-    UpdateTelemetry()
+    UpdateTelemetry(false)
     return ok
 end
 
@@ -2003,7 +2021,7 @@ bindingOwner:SetScript("OnEvent", function(self, event, arg1, arg2, arg3)
             SafeReallocate()
         else
             ScanAllBonusBarSlotsOutOfCombat()
-            UpdateTelemetry()
+            UpdateTelemetry(false)
         end
         RefreshOptionsPanel()
     elseif event == "CVAR_UPDATE" then
@@ -2015,7 +2033,7 @@ bindingOwner:SetScript("OnEvent", function(self, event, arg1, arg2, arg3)
     elseif event == "ACTIONBAR_SLOT_CHANGED" or event == "SPELLS_CHANGED" then
         if not InCombatLockdown() then
             ScanAllBonusBarSlotsOutOfCombat()
-            UpdateTelemetry()
+            UpdateTelemetry(false)
         end
     elseif event == "UPDATE_MACROS" then
         if InCombatLockdown() then
@@ -2024,18 +2042,18 @@ bindingOwner:SetScript("OnEvent", function(self, event, arg1, arg2, arg3)
             SafeReallocate()
         end
     elseif event == "UPDATE_SHAPESHIFT_FORMS" then
-        UpdateTelemetry()
+        UpdateTelemetry(false)
     elseif event == "UI_SCALE_CHANGED" or event == "DISPLAY_SIZE_CHANGED" then
         LayoutTelemetryPixels()
-        UpdateTelemetry()
+        UpdateTelemetry(false)
         if C_Timer and C_Timer.After then
             C_Timer.After(0.2, function()
                 LayoutTelemetryPixels()
-                UpdateTelemetry()
+                UpdateTelemetry(false)
             end)
             C_Timer.After(0.5, function()
                 LayoutTelemetryPixels()
-                UpdateTelemetry()
+                UpdateTelemetry(false)
             end)
         end
     end

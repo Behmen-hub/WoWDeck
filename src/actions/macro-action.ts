@@ -34,6 +34,8 @@ type RenderTarget = {
 	setImage(image?: string): Promise<void>;
 };
 
+const NOT_FOUND_DEBOUNCE_MS = 1500;
+
 @action({ UUID: "com.behmen.wowdeck.macro" })
 export class WoWMacroAction extends SingletonAction<MacroActionSettings> {
 	private readonly manager: WoWTelemetryManager;
@@ -42,6 +44,11 @@ export class WoWMacroAction extends SingletonAction<MacroActionSettings> {
 	private readonly selectedMacroByActionId = new Map<string, string>();
 	private readonly lastRenderSignatures = new Map<string, string>();
 	private readonly pendingIconResolves = new Set<number>();
+	private readonly lastReadyIconByActionId = new Map<
+		string,
+		{ macroName: string; iconFileDataId: number }
+	>();
+	private readonly missingSinceByActionId = new Map<string, number>();
 	private lastPiSignature = "";
 
 	constructor(manager: WoWTelemetryManager) {
@@ -61,6 +68,8 @@ export class WoWMacroAction extends SingletonAction<MacroActionSettings> {
 		const macroName = this.normalizeMacroName(ev.payload.settings);
 		this.selectedMacroByActionId.set(ev.action.id, macroName);
 		this.lastRenderSignatures.delete(ev.action.id);
+		this.lastReadyIconByActionId.delete(ev.action.id);
+		this.missingSinceByActionId.delete(ev.action.id);
 
 		this.manager.subscribe(this.listenerKey, (snapshot) =>
 			this.onTelemetrySnapshot(snapshot),
@@ -73,6 +82,8 @@ export class WoWMacroAction extends SingletonAction<MacroActionSettings> {
 	): void {
 		this.selectedMacroByActionId.delete(ev.action.id);
 		this.lastRenderSignatures.delete(ev.action.id);
+		this.lastReadyIconByActionId.delete(ev.action.id);
+		this.missingSinceByActionId.delete(ev.action.id);
 		if (this.selectedMacroByActionId.size === 0) {
 			this.manager.unsubscribe(this.listenerKey);
 		}
@@ -84,6 +95,8 @@ export class WoWMacroAction extends SingletonAction<MacroActionSettings> {
 		const macroName = this.normalizeMacroName(ev.payload.settings);
 		this.selectedMacroByActionId.set(ev.action.id, macroName);
 		this.lastRenderSignatures.delete(ev.action.id);
+		this.lastReadyIconByActionId.delete(ev.action.id);
+		this.missingSinceByActionId.delete(ev.action.id);
 		await this.renderActionItem(ev.action, macroName, this.manager.getSnapshot());
 		await this.pushStateToPropertyInspector(true, macroName);
 	}
@@ -172,6 +185,7 @@ export class WoWMacroAction extends SingletonAction<MacroActionSettings> {
 		snapshot: TelemetrySnapshot,
 	): Promise<void> {
 		if (snapshot.legacyV1Detected) {
+			this.missingSinceByActionId.delete(actionItem.id);
 			const warnSig = "legacy-v1-warning";
 			if (this.lastRenderSignatures.get(actionItem.id) === warnSig) {
 				return;
@@ -187,8 +201,12 @@ export class WoWMacroAction extends SingletonAction<MacroActionSettings> {
 		let iconFileDataId = 0;
 
 		if (!macroName) {
+			this.lastReadyIconByActionId.delete(actionItem.id);
+			this.missingSinceByActionId.delete(actionItem.id);
 			status = "unassigned";
 		} else if (!snapshot.telemetryActive) {
+			this.lastReadyIconByActionId.delete(actionItem.id);
+			this.missingSinceByActionId.delete(actionItem.id);
 			status = "offline";
 		} else {
 			const found = snapshot.macros.find((m) => m.name === macroName);
@@ -198,9 +216,34 @@ export class WoWMacroAction extends SingletonAction<MacroActionSettings> {
 					found.iconFileDataId > 0
 						? found.iconFileDataId
 						: MACRO_QUESTION_MARK_ICON_ID;
+				this.missingSinceByActionId.delete(actionItem.id);
+				this.lastReadyIconByActionId.set(actionItem.id, {
+					macroName,
+					iconFileDataId,
+				});
 				this.triggerIconResolve(iconFileDataId);
 			} else {
-				status = "not_found";
+				const prevReady = this.lastReadyIconByActionId.get(actionItem.id);
+				if (prevReady && prevReady.macroName === macroName) {
+					const now = Date.now();
+					let missingSince = this.missingSinceByActionId.get(actionItem.id);
+					if (missingSince === undefined) {
+						missingSince = now;
+						this.missingSinceByActionId.set(actionItem.id, missingSince);
+					}
+					if (now - missingSince < NOT_FOUND_DEBOUNCE_MS) {
+						status = "ready";
+						iconFileDataId = prevReady.iconFileDataId;
+					} else {
+						this.lastReadyIconByActionId.delete(actionItem.id);
+						this.missingSinceByActionId.delete(actionItem.id);
+						status = "not_found";
+					}
+				} else {
+					this.lastReadyIconByActionId.delete(actionItem.id);
+					this.missingSinceByActionId.delete(actionItem.id);
+					status = "not_found";
+				}
 			}
 		}
 

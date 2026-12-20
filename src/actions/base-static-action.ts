@@ -33,6 +33,8 @@ export type StaticPiRequestPayload = {
 	actionId?: number;
 };
 
+export const UNBOUND_DEBOUNCE_MS = 1500;
+
 export abstract class BaseStaticAction extends SingletonAction<StaticActionSettings> {
 	protected readonly manager: WoWTelemetryManager;
 	protected readonly defaultActionId: number;
@@ -41,6 +43,8 @@ export abstract class BaseStaticAction extends SingletonAction<StaticActionSetti
 
 	protected readonly actionSettings = new Map<string, number>();
 	protected readonly lastRenderSignatures = new Map<string, string>();
+	protected readonly lastBoundActionByItemId = new Map<string, number>();
+	protected readonly unboundSinceByItemId = new Map<string, number>();
 	private lastPiSignature = "";
 
 	constructor(
@@ -74,6 +78,8 @@ export abstract class BaseStaticAction extends SingletonAction<StaticActionSetti
 		const actionId = this.parseActionId(ev.payload.settings);
 		this.actionSettings.set(ev.action.id, actionId);
 		this.lastRenderSignatures.delete(ev.action.id);
+		this.lastBoundActionByItemId.delete(ev.action.id);
+		this.unboundSinceByItemId.delete(ev.action.id);
 
 		if (ev.payload.settings?.actionId === undefined) {
 			await ev.action.setSettings({ actionId });
@@ -90,6 +96,8 @@ export abstract class BaseStaticAction extends SingletonAction<StaticActionSetti
 	): void {
 		this.actionSettings.delete(ev.action.id);
 		this.lastRenderSignatures.delete(ev.action.id);
+		this.lastBoundActionByItemId.delete(ev.action.id);
+		this.unboundSinceByItemId.delete(ev.action.id);
 		if (this.actionSettings.size === 0) {
 			this.manager.unsubscribe(this.listenerKey);
 		}
@@ -101,6 +109,8 @@ export abstract class BaseStaticAction extends SingletonAction<StaticActionSetti
 		const actionId = this.parseActionId(ev.payload.settings);
 		this.actionSettings.set(ev.action.id, actionId);
 		this.lastRenderSignatures.delete(ev.action.id);
+		this.lastBoundActionByItemId.delete(ev.action.id);
+		this.unboundSinceByItemId.delete(ev.action.id);
 		await this.renderActionItem(ev.action, actionId, this.manager.getSnapshot());
 		await this.pushStateToPropertyInspector(true, actionId);
 	}
@@ -152,6 +162,36 @@ export abstract class BaseStaticAction extends SingletonAction<StaticActionSetti
 		}
 	}
 
+	protected resolveDebouncedBoundState(
+		actionItemId: string,
+		actionId: number,
+		rawIsBound: boolean,
+		nowMs = Date.now(),
+	): boolean {
+		if (rawIsBound) {
+			this.lastBoundActionByItemId.set(actionItemId, actionId);
+			this.unboundSinceByItemId.delete(actionItemId);
+			return true;
+		}
+
+		if (this.lastBoundActionByItemId.get(actionItemId) === actionId) {
+			let unboundSince = this.unboundSinceByItemId.get(actionItemId);
+			if (unboundSince === undefined) {
+				unboundSince = nowMs;
+				this.unboundSinceByItemId.set(actionItemId, unboundSince);
+			}
+			if (nowMs - unboundSince < UNBOUND_DEBOUNCE_MS) {
+				return true;
+			}
+			this.lastBoundActionByItemId.delete(actionItemId);
+			this.unboundSinceByItemId.delete(actionItemId);
+			return false;
+		}
+
+		this.unboundSinceByItemId.delete(actionItemId);
+		return false;
+	}
+
 	protected async renderActionItem(
 		actionItem: {
 			id: string;
@@ -162,6 +202,7 @@ export abstract class BaseStaticAction extends SingletonAction<StaticActionSetti
 		snapshot: TelemetrySnapshot,
 	): Promise<void> {
 		if (snapshot.legacyV1Detected) {
+			this.unboundSinceByItemId.delete(actionItem.id);
 			const warnSig = "legacy-v1-warning";
 			if (this.lastRenderSignatures.get(actionItem.id) === warnSig) {
 				return;
@@ -175,7 +216,12 @@ export abstract class BaseStaticAction extends SingletonAction<StaticActionSetti
 		}
 
 		const poolIndex = snapshot.staticPoolByActionId[String(actionId)];
-		const isBound = Boolean(poolIndex && poolIndex >= 1);
+		const rawIsBound = Boolean(poolIndex && poolIndex >= 1);
+		const isBound = this.resolveDebouncedBoundState(
+			actionItem.id,
+			actionId,
+			rawIsBound,
+		);
 		const sig = `static:${actionId}:${isBound ? 1 : 0}`;
 		if (this.lastRenderSignatures.get(actionItem.id) === sig) {
 			return;

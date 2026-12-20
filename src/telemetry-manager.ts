@@ -11,30 +11,28 @@ import {
 	type HearthstoneTelemetry,
 	type MacroTelemetryPacket,
 	type RotationBindingEntry,
+	type TelemetryScanResult,
 	type WoWClientType,
 } from "./telemetry-decoder.js";
 import { Win32TelemetryBridge } from "./win32-bridge.js";
 
 /**
  * Accumulates time-multiplexed static binding entries across multiple Protocol v2
- * capture frames and automatically prunes stale entries that haven't been seen
- * for more than two full rotation cycles.
+ * capture frames and automatically prunes stale entries using real-time timestamps.
  */
 export class RotationBindingAccumulator {
 	private readonly bindings = new Map<number, number>(); // actionId -> poolIndex
-	private readonly lastSeenFrame = new Map<number, number>(); // actionId -> logical frame counter
-	private logicalFrameCounter = 0;
+	private readonly lastSeenAt = new Map<number, number>(); // actionId -> timestamp (ms)
 
 	public ingest(
 		entries: ReadonlyArray<RotationBindingEntry> | undefined,
 		totalCount: number,
+		nowMs = Date.now(),
 	): void {
-		this.logicalFrameCounter++;
-
 		if (totalCount <= 0) {
-			if (this.bindings.size > 0) {
+			if (this.bindings.size > 0 || this.lastSeenAt.size > 0) {
 				this.bindings.clear();
-				this.lastSeenFrame.clear();
+				this.lastSeenAt.clear();
 			}
 			return;
 		}
@@ -47,7 +45,7 @@ export class RotationBindingAccumulator {
 					entry.keyPoolIndex <= MAX_CANDIDATE_POOL_SIZE
 				) {
 					this.bindings.set(entry.actionId, entry.keyPoolIndex);
-					this.lastSeenFrame.set(entry.actionId, this.logicalFrameCounter);
+					this.lastSeenAt.set(entry.actionId, nowMs);
 				}
 			}
 		}
@@ -56,11 +54,11 @@ export class RotationBindingAccumulator {
 			1,
 			Math.ceil(totalCount / TELEMETRY_ROTATION_SLOTS_PER_FRAME),
 		);
-		const staleThreshold = pageCount * 2 + 1;
-		for (const [actionId, seenFrame] of this.lastSeenFrame.entries()) {
-			if (this.logicalFrameCounter - seenFrame > staleThreshold) {
+		const staleMs = Math.max(6000, pageCount * 600 + 3000);
+		for (const [actionId, seenAt] of this.lastSeenAt.entries()) {
+			if (nowMs - seenAt > staleMs) {
 				this.bindings.delete(actionId);
-				this.lastSeenFrame.delete(actionId);
+				this.lastSeenAt.delete(actionId);
 			}
 		}
 	}
@@ -83,8 +81,7 @@ export class RotationBindingAccumulator {
 
 	public clear(): void {
 		this.bindings.clear();
-		this.lastSeenFrame.clear();
-		this.logicalFrameCounter = 0;
+		this.lastSeenAt.clear();
 	}
 }
 
@@ -104,20 +101,22 @@ interface PendingMacroPart0 {
 export class MacroTelemetryAccumulator {
 	private readonly pendingPart0 = new Map<number, PendingMacroPart0>();
 	private readonly macros = new Map<number, DecodedMacroTelemetry>();
-	private readonly lastSeenFrame = new Map<number, number>();
-	private logicalFrameCounter = 0;
+	private readonly lastSeenAt = new Map<number, number>();
 
 	public ingest(
 		packet: MacroTelemetryPacket | null | undefined,
 		macroTotalCount: number,
+		nowMs = Date.now(),
 	): void {
-		this.logicalFrameCounter++;
-
 		if (macroTotalCount <= 0) {
-			if (this.macros.size > 0 || this.pendingPart0.size > 0) {
+			if (
+				this.macros.size > 0 ||
+				this.pendingPart0.size > 0 ||
+				this.lastSeenAt.size > 0
+			) {
 				this.macros.clear();
 				this.pendingPart0.clear();
-				this.lastSeenFrame.clear();
+				this.lastSeenAt.clear();
 			}
 			return;
 		}
@@ -125,21 +124,32 @@ export class MacroTelemetryAccumulator {
 		for (const slotKey of Array.from(this.macros.keys())) {
 			if (slotKey > macroTotalCount) {
 				this.macros.delete(slotKey);
-				this.lastSeenFrame.delete(slotKey);
+				this.lastSeenAt.delete(slotKey);
 				this.pendingPart0.delete(slotKey);
 			}
 		}
 
 		if (packet && packet.macroSlot >= 1 && packet.macroSlot <= macroTotalCount) {
 			if (packet.part === 0) {
+				const iconFid = packet.iconFileDataId ?? 0;
 				this.pendingPart0.set(packet.macroSlot, {
 					generationParity: packet.generationParity,
 					scope: packet.scope,
 					keyPoolIndex: packet.keyPoolIndex,
 					suffixByteLen: packet.suffixByteLen ?? 0,
-					iconFileDataId: packet.iconFileDataId ?? 0,
+					iconFileDataId: iconFid,
 					first6Bytes: packet.chunkBytes.slice(0, 6),
 				});
+
+				// Refresh liveness for already-known slots on valid Part 0 without mutating stored fields.
+				if (
+					this.macros.has(packet.macroSlot) &&
+					packet.keyPoolIndex >= 1 &&
+					packet.keyPoolIndex <= MAX_CANDIDATE_POOL_SIZE &&
+					iconFid > 0
+				) {
+					this.lastSeenAt.set(packet.macroSlot, nowMs);
+				}
 			} else {
 				const p0 = this.pendingPart0.get(packet.macroSlot);
 				if (
@@ -160,17 +170,17 @@ export class MacroTelemetryAccumulator {
 						iconFileDataId: p0.iconFileDataId,
 						keyPoolIndex: packet.keyPoolIndex,
 					});
-					this.lastSeenFrame.set(packet.macroSlot, this.logicalFrameCounter);
+					this.lastSeenAt.set(packet.macroSlot, nowMs);
 					this.pendingPart0.delete(packet.macroSlot);
 				}
 			}
 		}
 
-		const staleThreshold = Math.max(6, macroTotalCount * 4 + 2);
-		for (const [slotKey, seenFrame] of this.lastSeenFrame.entries()) {
-			if (this.logicalFrameCounter - seenFrame > staleThreshold) {
+		const staleMs = Math.max(6000, macroTotalCount * 1000 + 3000);
+		for (const [slotKey, seenAt] of this.lastSeenAt.entries()) {
+			if (nowMs - seenAt > staleMs) {
 				this.macros.delete(slotKey);
-				this.lastSeenFrame.delete(slotKey);
+				this.lastSeenAt.delete(slotKey);
 				this.pendingPart0.delete(slotKey);
 			}
 		}
@@ -199,8 +209,7 @@ export class MacroTelemetryAccumulator {
 	public clear(): void {
 		this.pendingPart0.clear();
 		this.macros.clear();
-		this.lastSeenFrame.clear();
-		this.logicalFrameCounter = 0;
+		this.lastSeenAt.clear();
 	}
 }
 
@@ -219,6 +228,9 @@ export interface TelemetrySnapshot {
 
 export type TelemetryListener = (snapshot: TelemetrySnapshot) => Promise<void> | void;
 
+export const NONE_STATUS_MISS_THRESHOLD = 12;
+export const LEGACY_V1_CONFIRM_THRESHOLD = 10;
+
 export class WoWTelemetryManager {
 	public readonly bridge: Win32TelemetryBridge;
 	public readonly renderer: IconResolverAndRenderer;
@@ -230,6 +242,8 @@ export class WoWTelemetryManager {
 
 	private pollTimer: ReturnType<typeof setInterval> | null = null;
 	private isPollingTick = false;
+	private consecutiveNoneMisses = 0;
+	private consecutiveLegacyV1Hits = 0;
 
 	private telemetryActive = false;
 	private legacyV1Detected = false;
@@ -328,45 +342,42 @@ export class WoWTelemetryManager {
 		return this.bridge.triggerKeyPoolIndex(poolIndex);
 	}
 
-	public async pollOnce(): Promise<void> {
-		if (this.isPollingTick || this.listeners.size === 0) {
-			return;
-		}
-		this.isPollingTick = true;
+	public applyScanResult(scan: TelemetryScanResult): void {
+		if (scan.status === "v2" && scan.frame) {
+			const frame = scan.frame;
+			this.consecutiveNoneMisses = 0;
+			this.consecutiveLegacyV1Hits = 0;
+			this.telemetryActive = true;
+			this.legacyV1Detected = false;
+			this.latestSlots = frame.slots;
+			this.latestHearthstone = frame.hearthstone ?? null;
 
-		try {
-			const scan = await this.bridge.captureAndScanTelemetry();
-
-			if (scan.status === "v2" && scan.frame) {
-				const frame = scan.frame;
-				this.telemetryActive = true;
-				this.legacyV1Detected = false;
-				this.latestSlots = frame.slots;
-				this.latestHearthstone = frame.hearthstone ?? null;
-
-				if (frame.meta) {
-					this.protocolVersion = frame.meta.protocolVersion;
-					this.clientType = frame.meta.clientType;
-					this.freeKeybinds = frame.meta.freeKeybinds;
-					this.rotationAccumulator.ingest(
-						frame.rotationEntries,
-						frame.meta.rotationTotalCount,
-					);
-				}
-				this.macroAccumulator.ingest(
-					frame.macroPacket,
-					frame.macroTotalCount ?? 0,
+			if (frame.meta) {
+				this.protocolVersion = frame.meta.protocolVersion;
+				this.clientType = frame.meta.clientType;
+				this.freeKeybinds = frame.meta.freeKeybinds;
+				this.rotationAccumulator.ingest(
+					frame.rotationEntries,
+					frame.meta.rotationTotalCount,
 				);
+			}
+			this.macroAccumulator.ingest(
+				frame.macroPacket,
+				frame.macroTotalCount ?? 0,
+			);
 
-				for (const st of frame.slots) {
-					if (
-						st.keyPoolIndex >= 1 &&
-						st.keyPoolIndex <= MAX_CANDIDATE_POOL_SIZE
-					) {
-						this.slotKeyPoolMap.set(st.slot, st.keyPoolIndex);
-					}
+			for (const st of frame.slots) {
+				if (
+					st.keyPoolIndex >= 1 &&
+					st.keyPoolIndex <= MAX_CANDIDATE_POOL_SIZE
+				) {
+					this.slotKeyPoolMap.set(st.slot, st.keyPoolIndex);
 				}
-			} else if (scan.status === "legacy_v1") {
+			}
+		} else if (scan.status === "legacy_v1") {
+			this.consecutiveNoneMisses = 0;
+			this.consecutiveLegacyV1Hits++;
+			if (this.consecutiveLegacyV1Hits >= LEGACY_V1_CONFIRM_THRESHOLD) {
 				this.telemetryActive = false;
 				this.legacyV1Detected = true;
 				this.protocolVersion = 1;
@@ -376,7 +387,14 @@ export class WoWTelemetryManager {
 				this.latestHearthstone = null;
 				this.rotationAccumulator.clear();
 				this.macroAccumulator.clear();
-			} else {
+			}
+		} else {
+			this.consecutiveLegacyV1Hits = 0;
+			this.consecutiveNoneMisses++;
+			if (
+				!this.telemetryActive ||
+				this.consecutiveNoneMisses >= NONE_STATUS_MISS_THRESHOLD
+			) {
 				this.telemetryActive = false;
 				this.legacyV1Detected = false;
 				this.protocolVersion = null;
@@ -385,6 +403,18 @@ export class WoWTelemetryManager {
 				this.latestSlots = null;
 				this.latestHearthstone = null;
 			}
+		}
+	}
+
+	public async pollOnce(): Promise<void> {
+		if (this.isPollingTick || this.listeners.size === 0) {
+			return;
+		}
+		this.isPollingTick = true;
+
+		try {
+			const scan = await this.bridge.captureAndScanTelemetry();
+			this.applyScanResult(scan);
 
 			const snapshot = this.getSnapshot();
 			for (const listener of this.listeners.values()) {

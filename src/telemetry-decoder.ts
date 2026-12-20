@@ -1243,18 +1243,26 @@ export function detectLegacyV1Header(
                 continue;
             }
 
-            // If x+241 carries the Protocol v2 End-Sync marker (even with loose tolerance),
-            // this strip came from a v2 addon whose payload failed checksum/color validation.
-            if (x + TELEMETRY_STRIP_WIDTH_V2 <= width) {
-                if (matchesSyncAt(bgra, idx0 + 241 * 4, SYNC_END_ROW0, 8)) {
-                    continue;
+            // If x+225..260 carries the Protocol v2 End-Sync marker (even with loose tolerance),
+            // this strip came from a v2 addon whose payload failed checksum/color validation or was briefly scaled during resize/spanning.
+            const endMinX = x + 225;
+            const endMaxX = Math.min(width - 1, x + 260);
+            let hasV2EndSync = false;
+            for (let ex = endMinX; ex <= endMaxX; ex++) {
+                if (matchesSyncAt(bgra, rowOffset + ex * 4, SYNC_END_ROW0, 8)) {
+                    hasV2EndSync = true;
+                    break;
                 }
                 if (y + 1 < height) {
-                    const r1End = ((y + 1) * width + x + 241) * 4;
+                    const r1End = ((y + 1) * width + ex) * 4;
                     if (matchesSyncAt(bgra, r1End, SYNC_END_ROW1, 8)) {
-                        continue;
+                        hasV2EndSync = true;
+                        break;
                     }
                 }
+            }
+            if (hasV2EndSync) {
+                continue;
             }
 
             // Case A: Legacy v1.0.2/v1.0.3 (2-row strip with Row 1 start sync, no End-Sync at 241)
@@ -1280,7 +1288,7 @@ export function detectLegacyV1Header(
             for (let s = 1; s <= 4; s++) {
                 const slotBOff = idx0 + (2 + (s - 1) * 2 + 1) * 4;
                 const poolByte = bgra[slotBOff];
-                if (poolByte < 1 || poolByte > MAX_CANDIDATE_POOL_SIZE || seenPoolBytes.has(poolByte)) {
+                if (poolByte < 1 || poolByte > 174 || seenPoolBytes.has(poolByte)) {
                     plausiblePools = false;
                     break;
                 }
