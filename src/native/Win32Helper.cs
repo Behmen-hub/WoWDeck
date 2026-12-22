@@ -34,6 +34,12 @@ namespace WoWDeckNative
         [DllImport("user32.dll")]
         private static extern bool ClientToScreen(IntPtr hWnd, ref POINT lpPoint);
 
+        [StructLayout(LayoutKind.Sequential)]
+        private struct RECT { public int Left, Top, Right, Bottom; }
+
+        [DllImport("user32.dll")]
+        private static extern bool GetClientRect(IntPtr hWnd, out RECT lpRect);
+
         [DllImport("user32.dll", CharSet = CharSet.Auto)]
         private static extern int GetClassName(IntPtr hWnd, StringBuilder lpClassName, int nMaxCount);
 
@@ -345,7 +351,8 @@ namespace WoWDeckNative
                     {
                         int width = ExtractInt(line, "width", 320);
                         int height = ExtractInt(line, "height", 24);
-                        HandleCapture(width, height);
+                        bool bottom = line.Contains("\"anchor\":\"bottom\"");
+                        HandleCapture(width, height, bottom);
                     }
                     else if (line.Contains("\"sendKey\""))
                     {
@@ -632,7 +639,7 @@ namespace WoWDeckNative
             }
         }
 
-        private static void HandleCapture(int width, int height)
+        private static void HandleCapture(int width, int height, bool bottom)
         {
             if (width < 234) width = 234;
             if (width > 800) width = 800;
@@ -655,6 +662,17 @@ namespace WoWDeckNative
 
             int originX = clientOrigin.X;
             int originY = clientOrigin.Y;
+
+            if (bottom)
+            {
+                RECT clientRect;
+                if (!GetClientRect(wowHwnd, out clientRect))
+                {
+                    Console.WriteLine("{\"ok\":false,\"error\":\"GetClientRect failed\"}");
+                    return;
+                }
+                originY += clientRect.Bottom - height;
+            }
 
             IntPtr hdcScreen = GetDC(IntPtr.Zero);
             if (hdcScreen == IntPtr.Zero)

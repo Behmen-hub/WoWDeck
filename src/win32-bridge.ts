@@ -114,7 +114,7 @@ export class Win32TelemetryBridge {
 		});
 	}
 
-	/** The corner where the strip was last found. */
+	/** The corner where the strip was last found. The helper reads the field as "anchor". */
 	private anchor: "top" | "bottom" = "top";
 
 	/**
