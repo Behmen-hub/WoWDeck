@@ -1053,7 +1053,10 @@ local function ApplyOneToOnePhysicalPixelScale()
     telemetryFrame:SetScale(scale)
     telemetryFrame:ClearAllPoints()
     local point = GetStripPoint()
-    telemetryFrame:SetPoint(point, UIParent, point, 0, 0)
+    -- Windows 11 rounds the corners of a normal window, which would clip the
+    -- strip, so the bottom one starts 24 pixels in. The reader searches for it.
+    local inset = point == "BOTTOMLEFT" and 24 or 0
+    telemetryFrame:SetPoint(point, UIParent, point, inset, 0)
 end
 
 local function LayoutTelemetryPixels()
