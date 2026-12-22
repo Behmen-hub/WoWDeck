@@ -114,25 +114,41 @@ export class Win32TelemetryBridge {
 		});
 	}
 
+	/** The corner where the strip was last found. The helper reads the field as "anchor". */
+	private anchor: "top" | "bottom" = "top";
+
 	/**
-	 * Captures the top-left screen/window region via BitBlt (360x32) and returns
-	 * full Protocol v2 telemetry or explicit legacy v1 addon detection status.
+	 * Captures a 360x32 region at the top-left or bottom-left of the game window
+	 * and returns full Protocol v2 telemetry or explicit legacy v1 addon detection
+	 * status. Tries the last working corner first, then the other one.
 	 */
 	public async captureAndScanTelemetry(): Promise<TelemetryScanResult> {
-		const res = await this.sendCommand({
-			cmd: "capture",
-			width: 360,
-			height: 32,
-		});
-		if (!res.ok || !res.bgraBase64 || !res.width || !res.height) {
-			return {
-				status: "none",
-				frame: null,
-				legacyV1Detected: false,
-			};
+		const first = this.anchor;
+		const second = first === "top" ? "bottom" : "top";
+
+		for (const anchor of [first, second] as const) {
+			const res = await this.sendCommand({
+				cmd: "capture",
+				width: 360,
+				height: 32,
+				anchor,
+			});
+			if (!res.ok || !res.bgraBase64 || !res.width || !res.height) {
+				break;
+			}
+			const bgraBuffer = Buffer.from(res.bgraBase64, "base64");
+			const scan = scanBgraBufferWithStatus(bgraBuffer, res.width, res.height, 4);
+			if (scan.status !== "none") {
+				this.anchor = anchor;
+				return scan;
+			}
 		}
-		const bgraBuffer = Buffer.from(res.bgraBase64, "base64");
-		return scanBgraBufferWithStatus(bgraBuffer, res.width, res.height, 4);
+
+		return {
+			status: "none",
+			frame: null,
+			legacyV1Detected: false,
+		};
 	}
 
 	/**
