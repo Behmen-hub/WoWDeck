@@ -1070,6 +1070,14 @@ local function QueryHearthstoneTelemetry(now)
     return true, true, false, 0, 0, 0, 0, 0
 end
 
+-- The strip sits at the top left unless the player chose the bottom left.
+local function GetStripPoint()
+    if WoWDeckBridgeRetailDB and WoWDeckBridgeRetailDB.stripCorner == "bottom" then
+        return "BOTTOMLEFT"
+    end
+    return "TOPLEFT"
+end
+
 local function ApplyOneToOnePhysicalPixelScale()
     local physWidth, physHeight = GetPhysicalScreenSize()
     physWidth = SafeNumber(physWidth)
@@ -1094,7 +1102,8 @@ local function ApplyOneToOnePhysicalPixelScale()
 
     telemetryFrame:SetScale(scale)
     telemetryFrame:ClearAllPoints()
-    telemetryFrame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 0, 0)
+    local point = GetStripPoint()
+    telemetryFrame:SetPoint(point, UIParent, point, 0, 0)
 end
 
 local function LayoutTelemetryPixels()
@@ -2176,6 +2185,15 @@ InitializeOptionsPanel()
 SLASH_WOWDECK1 = "/wowdeck"
 SlashCmdList["WOWDECK"] = function(msg)
     local cmd = type(msg) == "string" and msg:lower():match("^%s*(.-)%s*$") or ""
+    local corner = cmd:match("^strip%s+(%a+)$")
+    if corner == "top" or corner == "bottom" then
+        WoWDeckBridgeRetailDB = WoWDeckBridgeRetailDB or {}
+        WoWDeckBridgeRetailDB.stripCorner = corner
+        LayoutTelemetryPixels()
+        print("|cff00ff98" .. ADDON_DISPLAY_NAME .. ":|r data strip moved to the " .. corner .. " left.")
+        return
+    end
+
     if cmd == "options" or cmd == "config" or cmd == "settings" then
         if Settings and Settings.OpenToCategory and optionsCategory and optionsCategory.GetID then
             Settings.OpenToCategory(optionsCategory:GetID())

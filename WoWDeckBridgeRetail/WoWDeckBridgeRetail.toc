@@ -1,7 +1,8 @@
 ## Interface: 120000, 110200, 110105, 110100, 110007, 110005, 110002, 110000
 ## Title: WoWDeckBridge Retail
-## Notes: Bidirectional Protocol v2 optical telemetry strip (TOPLEFT 242x2) and dynamic Zero-Collision 255-key SecureActionButton bindings (116 Action Slots, 39 Static Actions, 20 WDA_/WDC_ Macros).
+## Notes: Bidirectional Protocol v2 optical telemetry strip (242x2, top or bottom left) and dynamic Zero-Collision 255-key SecureActionButton bindings (116 Action Slots, 39 Static Actions, 20 WDA_/WDC_ Macros).
 ## Author: Behmen
 ## Version: 2.0.1
+## SavedVariables: WoWDeckBridgeRetailDB
 
 WoWDeckBridge.lua

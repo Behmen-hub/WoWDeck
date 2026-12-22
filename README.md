@@ -19,7 +19,7 @@
 ---
 
 ## How It Works
-1. **In-Game Telemetry (Protocol v2):** The WoW addon transmits live slot state, cooldowns, stacks, Hearthstone cooldown, static rotation bindings, free 255-pool keybinds, and up to 20 `WDA_`/`WDC_` macros via a tiny `242×2` physical pixel strip at `TOPLEFT (0,0)` guarded by dual-row XOR checksums (`x=240`) and end-sync markers (`x=241`). Your in-game action bars can remain completely hidden.
+1. **In-Game Telemetry (Protocol v2):** The WoW addon transmits live slot state, cooldowns, stacks, Hearthstone cooldown, static rotation bindings, free 255-pool keybinds, and up to 20 `WDA_`/`WDC_` macros via a tiny `242×2` physical pixel strip at `TOPLEFT (0,0)` (or the bottom left, with `/wowdeck strip bottom`; `/wowdeck strip top` moves it back) guarded by dual-row XOR checksums (`x=240`) and end-sync markers (`x=241`). Your in-game action bars can remain completely hidden.
 2. **Real-Time Display:** The Stream Deck plugin reads this optical strip in real time and renders authentic icons, status overlays, 8-bit stacks, and clockwise radial cooldown sweeps directly onto your Stream Deck keys.
 3. **Zero Configuration:** No SavedVariables and no manual keybinds required. On login, the addon allocates free override bindings from a safe dynamic pool—just drag any of the 5 WoWDeck actions onto a Stream Deck key and play.
 
@@ -105,7 +105,7 @@ Install the matching addon via the [CurseForge App](https://www.curseforge.com/w
 ### Display Requirements (`v2.0.1+`)
 * **Display Mode, Multi-Monitor & Spanning:** Supports **Fullscreen (Windowed) / Borderless**, **multi-monitor spanning**, **secondary monitors (including negative coordinates)**, and **classic windowed mode** via dynamic `HWND` / `ClientToScreen` / `GetDC(IntPtr.Zero)` detection with Per-Monitor DPI Awareness V2.
 * **Native 1:1 Resolution:** Keep WoW non-minimized with an in-game resolution matching your native monitor resolution 1:1 (**in-game Render Scale and in-game UI Scale do not matter**).
-* **No Overlays or Color Filters:** Ensure the top-left `242×2` pixels of the WoW client area are not physically covered by other windows or overlays (Discord, GeForce Experience, FPS counters, top-bar addons). Disable Windows HDR, Auto-HDR, GPU color filters, run **`/console HDROutput 0`** if in-game HDR is active, and keep Contrast/Brightness/Gamma at defaults (`50` / `50` / `1.0`).
+* **No Overlays or Color Filters:** Ensure the top-left (or, if you moved the strip, bottom-left) `242×2` pixels of the WoW client area are not physically covered by other windows or overlays (Discord, GeForce Experience, FPS counters, top-bar addons). Disable Windows HDR, Auto-HDR, GPU color filters, run **`/console HDROutput 0`** if in-game HDR is active, and keep Contrast/Brightness/Gamma at defaults (`50` / `50` / `1.0`).
 * **Administrator Privileges (Windows UIPI):** If WoW runs as Administrator, the Elgato Stream Deck software must also run as Administrator.
 
 ---
